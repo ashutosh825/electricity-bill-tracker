@@ -81,3 +81,35 @@
 }
 /* A successful save is transient feedback, not a permanent extra dashboard row. */
 .status.visible.success-toast{position:fixed;right:22px;bottom:22px;z-index:30;max-width:calc(100vw - 44px);margin:0;box-shadow:0 5px 18px #183b2620;background:#eff8ef;padding:10px 15px;pointer-events:none}
+
+
+/* Original workspace: align the chart and latest bill, then a clean recent-bills table. */
+.energy-panel .panel-heading{margin-bottom:18px}
+.energy-chart{max-height:246px}
+.legend{gap:15px;font-size:12px}
+.legend .no-bill-key{color:#718076}
+.latest-panel{display:flex;flex-direction:column}
+.latest-panel dl{margin-bottom:18px}
+.bill-detail-button{margin-top:auto;background:#edf4ed;color:#155b43;border:1px solid #d1e3d3;font-weight:550;padding:8px 12px}
+.recent-bills{padding:0;overflow:hidden}
+.recent-bills>.panel-heading{padding:20px 22px 17px;margin:0;align-items:flex-start}
+.recent-bills>.panel-heading h2{margin:0 0 5px}
+.recent-bills>.panel-heading button{font-weight:550;color:#435449}
+.recent-bills table{font-size:14px}
+.recent-bills th{font-size:12px;color:#6a796e;background:#f5f8f4;font-weight:600;border-top:1px solid var(--border)}
+.recent-bills th,.recent-bills td{padding:14px 15px}
+.recent-bills th:first-child,.recent-bills td:first-child{padding-left:22px}
+.recent-bills th:last-child,.recent-bills td:last-child{padding-right:22px;text-align:right;width:64px}
+.recent-bills tbody tr:last-child td{border-bottom:0}
+.recent-bills tbody tr:hover{background:#f9fbf8}
+.recent-month{display:inline-flex;align-items:center;gap:9px;font-weight:550}
+.recent-month svg,.icon-action{color:#718478}
+.recent-amount{font-weight:650}
+.check-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;font-size:12px;font-weight:600;border-radius:5px;white-space:nowrap}
+.check-badge.matched{background:#e7f2e6;color:#40734e}
+.check-badge.check-needed{background:#fff0d5;color:#906417}
+.check-badge.pending{background:#eff2ee;color:#68786e}
+.icon-action{background:transparent;padding:5px 8px;border:0}
+.icon-action:hover{background:#edf4ed;color:#155b43}
+.recent-empty{padding:18px 22px;margin:0}
+@media(max-width:760px){.recent-bills>.panel-heading{padding:16px}.recent-bills th,.recent-bills td{padding:12px}.recent-bills th:first-child,.recent-bills td:first-child{padding-left:16px}.recent-bills table{font-size:13px}.energy-chart{max-height:none}.recent-bills>.panel-heading button{font-size:12px;padding:8px}}
