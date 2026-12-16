@@ -11,7 +11,7 @@ export function layoutPage(content,width,height){return {width,height,items:cont
 function rows(page){const list=[];for(const item of [...page.items].sort((a,b)=>a.y-b.y||a.x-b.x)){const last=list.at(-1);if(last&&Math.abs(last.y-item.y)<=2.8)last.items.push(item);else list.push({y:item.y,items:[item]})}return list.map(r=>({...r,items:r.items.sort((a,b)=>a.x-b.x),text:norm(r.items.sort((a,b)=>a.x-b.x).map(i=>i.text).join(' '))}))}
 function valueOnSide(row,pattern,width,side){const items=row.items.filter(i=>side==='left'?i.x<width*.515:i.x>=width*.515);const t=norm(items.map(i=>i.text).join(' '));if(!pattern.test(t))return;const standalone=items.filter(i=>numeric(i.text));if(standalone.length)return number(standalone.at(-1).text);const m=t.match(new RegExp('('+N+')\\s*$'));if(m)return number(m[1])}
 function nearSurplus(page,rs,pattern,side){for(const row of rs){if(!pattern.test(row.text))continue;const labelItems=row.items.filter(i=>side==='opening'?i.x<page.width*.61:i.x>=page.width*.61);if(!pattern.test(norm(labelItems.map(i=>i.text).join(' '))))continue;const [lo,hi]=side==='opening'?[.46,.61]:[.83,1];const choices=page.items.filter(i=>i.x>=page.width*lo&&i.x<page.width*hi&&Math.abs(i.y-row.y)<=13&&numeric(i.text)).sort((a,b)=>Math.abs(a.y-row.y)-Math.abs(b.y-row.y));if(choices.length)return number(choices[0].text);const m=norm(labelItems.map(i=>i.text).join(' ')).match(new RegExp(pattern.source+'\\s*[:]?\\s*('+N+')','i'));if(m)return number(m[1])}}
-export function parseBillPages(pages){
+function parseModernBillPages(pages){
  const values={},issues=[],sources={};const put=(k,v,source)=>{if(v!==undefined&&v!==null&&v!==''&&!(typeof v==='number'&&!Number.isFinite(v))){values[k]=v;sources[k]=source}};
  const date=(t,re)=>iso(t.match(re)?.[1]);
  for(let i=0;i<pages.length;i++){const p=pages[i],rs=rows(p),src='Page '+(i+1),joined=rs.map(r=>r.text).join('\n');
@@ -40,4 +40,74 @@ export function parseBillPages(pages){
  if(['import','export','opening','closing'].every(k=>values[k]!==undefined)&&Math.abs(round(Math.max(0,values.opening+values.export-values.import))-values.closing)>.02)issues.push('Reported closing surplus does not reconcile; check utility adjustments.');
  if(['energyCharges','demand','other','amount','subsidy'].every(k=>values[k]!==undefined)&&Math.abs(round(values.energyCharges+values.demand+values.other)-values.amount)>.02)issues.push('Table 1 charges do not add up to current bill amount; verify before saving.');
  return {values,missing,issues,sources};
+}
+
+
+// Older PuVVNL prepaid bills have no numbered charge table, and meter cells wrap
+// over two lines. Read column bands around the exact meter-type baseline.
+function parseLegacyBillPages(pages){
+ const values={},sources={},issues=[];
+ const put=(k,v,s)=>{if(v!==undefined&&v!==null&&v!==''&&!(typeof v==='number'&&!Number.isFinite(v))){values[k]=v;sources[k]=s}};
+ for(let i=0;i<pages.length;i++){
+  const p=pages[i],rs=rows(p),src='Page '+(i+1),width=p.width,height=p.height;
+  const band=(y,lo,hi,tol)=>p.items.filter(a=>a.x/width>=lo&&a.x/width<hi&&Math.abs(a.y-y)<=tol).sort((a,b)=>a.y-b.y||a.x-b.x);
+  const cell=(y,lo,hi,tol)=>norm(band(y,lo,hi,tol).map(a=>a.text).join(' '));
+  const cellNumber=(y,lo,hi,tol)=>{const a=band(y,lo,hi,tol);const t=a.map(x=>x.text.trim()).join('');return numeric(t)?number(t):undefined};
+  const near=(r,lo,hi,tol=height*.006)=>{const a=band(r.y,lo,hi,tol).filter(x=>numeric(x.text)).sort((a,b)=>Math.abs(a.y-r.y)-Math.abs(b.y-r.y));return a.length?number(a[0].text):undefined};
+  const labelRow=(re,lo,hi)=>rs.find(r=>re.test(norm(r.items.filter(a=>a.x/width>=lo&&a.x/width<hi).map(a=>a.text).join(' '))));
+  const read=(k,re,ll,lh,vl,vh,tol)=>{const r=labelRow(re,ll,lh);if(r)put(k,near(r,vl,vh,tol),src+' · '+re.source)};
+  const meterHeader=rs.find(r=>/Meter Make\s*&\s*Number/i.test(r.text));
+  const surplusHeader=rs.find(r=>/Opening Surplus Solar Units/i.test(r.text));
+  if(meterHeader){
+   for(const a of p.items.filter(a=>a.y>meterHeader.y&&(!surplusHeader||a.y<surplusHeader.y)&&a.x/width>=.14&&a.x/width<.26&&/^(KWH|KWHE)$/i.test(a.text.trim()))){
+    const type=a.text.trim().toUpperCase(),k=type==='KWH'?'import':'export',tol=height*.0075;
+    const status=cell(a.y,.26,.32,tol);
+    if(!/^[A-Z]{1,3}$/i.test(status))continue;
+    const ds=iso(cell(a.y,.37,.455,tol).replace(/\s*-\s*/g,'-')),de=iso(cell(a.y,.53,.61,tol).replace(/\s*-\s*/g,'-'));
+    const prev=cellNumber(a.y,.455,.53,tol),curr=cellNumber(a.y,.61,.675,tol),diff=cellNumber(a.y,.675,.735,tol),mf=cellNumber(a.y,.735,.79,tol);
+    const consCell=cell(a.y,.79,.875,tol),m=consCell.match(new RegExp('^('+N+')\\s*'+type+'$','i'));
+    if(!m||!ds||!de)continue;
+    const cons=number(m[1]);if(values[k]!==undefined){issues.push('Multiple '+type+' rows; verify manually.');continue}
+    put(k,cons,src+' · '+type+' Meter Units');put(k+'Previous',prev,src);put(k+'Current',curr,src);
+    if([prev,curr,diff,mf].every(Number.isFinite)&&(Math.abs(round(curr-prev)-diff)>.02||Math.abs(round(diff*mf)-cons)>.02))issues.push(type+' meter readings do not reconcile.');
+    if(values.periodStart&&(values.periodStart!==ds||values.periodEnd!==de))issues.push('Import and export reading periods differ.');
+    if(!values.periodStart){put('periodStart',ds,src+' · Meter readings');put('periodEnd',de,src+' · Meter readings')}
+   }
+   put('opening',nearSurplus(p,rs,/Opening\s+Surplus\s+Solar\s+Units/i,'opening'),src+' · Opening Surplus');
+   put('closing',nearSurplus(p,rs,/Closing\s+Surplus\s+Solar\s+Units/i,'closing'),src+' · Closing Surplus');
+  }
+  // Legacy charge summary uses a 48% column split, not the modern 51.5%.
+  const current=labelRow(/\bNet\s+Current\s+Bill\b/i,.48,.86);
+  if(current&&meterHeader){
+   const entries=[['energyCharges',/\bEnergy Charges\b/i,0,.40,.40,.48],['demand',/\bDemand Charges\b/i,0,.40,.40,.48],['minimumCharges',/\bMinimum Charges\b/i,0,.40,.40,.48],['greenEnergy',/\bGreen Energy Charges\b/i,0,.40,.40,.48],['electricityDuty',/\bElectricity Duty\b/i,0,.40,.40,.48],['excessDemand',/\bExcess Demand Penalty\b/i,0,.40,.40,.48],['lowPF',/\bLow PF Surcharge\b/i,0,.40,.40,.48],['ltSurcharge',/\bLT Metering Energy Surcharge\b/i,0,.40,.40,.48],['miscCharges',/\bMisc\.?\s*Charges\b/i,0,.40,.40,.48],['currentLpsc',/\bCurrent LPSC\b/i,.48,.88,.88,1],['cgst',/\bCGST\b/i,.48,.88,.88,1],['sgst',/\bSGST\b/i,.48,.88,.88,1],['amount',/\bNet Current Bill\b/i,.48,.88,.88,1],['subsidy',/\bSubsidy by Govt\b/i,.48,.88,.88,1],['arrears',/\bArrear Amount\b/i,.48,.88,.88,1],['payable',/\bPayable Amount\b/i,.48,.88,.88,1]];
+   for(const [k,re,ll,lh,vl,vh] of entries){
+    const r=rs.find(r=>r.y>=current.y-height*.09&&r.y<meterHeader.y&&re.test(norm(r.items.filter(a=>a.x/width>=ll&&a.x/width<lh).map(a=>a.text).join(' ')))&&(k!=='energyCharges'||!/\bGreen Energy Charges\b/i.test(r.text)));
+    if(r)put(k,near(r,vl,vh,height*.0055),src+' · Legacy charge summary');
+   }
+   const bill=labelRow(/\bBill Date\b/i,0,.23);
+   if(bill){const date=iso(cell(bill.y,.20,.355,height*.004));put('billDate',date,src+' · Bill Date');if(date)put('issueMonth',date.slice(0,7),src+' · Bill Date')}
+   const meter=labelRow(/\bMeter Type\b/i,.48,.72);if(meter)put('meter',cell(meter.y,.72,.98,height*.004),src+' · Meter Type');
+   const connection=labelRow(/\bConnection Type\b/i,.48,.72);if(connection)put('connectionType',cell(connection.y,.72,.98,height*.004),src+' · Connection Type');
+   read('billedDemand',/\bBilled Demand\b/i,.48,.72,.72,.98);
+   read('powerFactor',/\bPower Factor\b/i,0,.23,.23,.34);
+   read('progressiveSubsidy',/\bProgressive Subsidy\b/i,0,.23,.23,.34);
+   read('netBilled',/\bNet Billed Units?\b/i,0,.20,.20,.35,height*.012);
+  }
+  // FPPA is already included in Misc. Charges. Record it for review only.
+  if(rs.some(r=>/Details of Miscellaneous Charges/i.test(r.text))){
+   read('fppa',/\bFPPA Surcharge\b/i,.45,.90,.90,1);
+   read('rebate',/\bRebate\b/i,0,.40,.40,.48);
+  }
+ }
+ if(values.periodStart)put('month',values.periodStart.slice(0,7),sources.periodStart);
+ const keys=['minimumCharges','greenEnergy','electricityDuty','excessDemand','lowPF','ltSurcharge','miscCharges','currentLpsc','cgst','sgst'];
+ if(keys.every(k=>values[k]!==undefined))put('other',round(keys.reduce((sum,k)=>sum+values[k],0)),'Legacy summary · duty, miscellaneous charges and other non-energy charges');
+ const required=['month','import','export','opening','closing','demand','subsidy','other','amount'],missing=required.filter(k=>values[k]===undefined);
+ if(['import','export','opening','closing'].every(k=>values[k]!==undefined)&&Math.abs(round(Math.max(0,values.opening+values.export-values.import))-values.closing)>.02)issues.push('Reported closing surplus does not reconcile; check utility adjustments.');
+ if(['energyCharges','demand','other','amount'].every(k=>values[k]!==undefined)&&Math.abs(round(values.energyCharges+values.demand+values.other)-values.amount)>.02)issues.push('Legacy charge summary does not add up to Net Current Bill; verify before saving.');
+ return {values,missing,issues,sources};
+}
+export function parseBillPages(pages){
+ const legacy=pages.some(p=>{const text=rows(p).map(r=>r.text).join('\n');return /Meter Make\s*&\s*Number/i.test(text)&&/Net\s+Current\s+Bill/i.test(text)});
+ return legacy?parseLegacyBillPages(pages):parseModernBillPages(pages);
 }
