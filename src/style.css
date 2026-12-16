@@ -503,3 +503,15 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .savings-dialog-table .consumption-net.positive{color:#b13e3e}
 .savings-dialog-table .consumption-net.negative{color:#24734e}
 .savings-dialog-table .consumption-net.neutral{color:var(--muted)}
+
+
+/* Balance the three meter readings and separate the two derived metrics. */
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] table{table-layout:fixed;min-width:650px}
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] thead th:first-child{width:24%}
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] thead th:nth-child(n+2):nth-child(-n+4){width:14%}
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] thead th:nth-child(n+5){width:17%}
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] thead th{white-space:normal}
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] th:not(:first-child),.savings-dialog-table[aria-label="Monthly electricity consumption table"] td{text-align:center;padding-left:8px;padding-right:8px}
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] thead th:nth-child(5),.savings-dialog-table[aria-label="Monthly electricity consumption table"] tbody td:nth-child(5){border-left:1px solid #dce7da}
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] thead th:nth-child(n+5){background:#eaf2e8}
+.savings-dialog-table[aria-label="Monthly electricity consumption table"] tbody td:nth-child(n+5){background:#f5f9f4}
