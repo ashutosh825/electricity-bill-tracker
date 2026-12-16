@@ -460,7 +460,7 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .records-sort .dropdown-menu{left:auto;right:0}
 .records-scroll{border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
 .records-table{min-width:1030px;font-size:12px;font-variant-numeric:tabular-nums}
-.records-table th,.records-table td{padding:11px 10px;text-align:right;border-bottom:1px solid #e8eee7}
+.records-table th,.records-table td{padding:11px 10px;text-align:center;border-bottom:1px solid #e8eee7}
 .records-table thead th{background:#f4f7f3;color:#5c7163;font-weight:600}
 .records-table .records-groups th{padding-top:10px;padding-bottom:8px;font-size:11px;text-align:center;border-bottom:1px solid #e1e9e0}
 .records-groups th>span{display:inline-flex;align-items:center;gap:6px}
