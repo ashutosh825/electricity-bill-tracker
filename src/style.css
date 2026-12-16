@@ -388,3 +388,25 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 @media(min-width:761px) and (max-width:1350px){.solar-summary-grid.has-savings .consumption-summary,.solar-summary-grid.has-savings .savings-overview{grid-template-columns:1fr;gap:10px}.solar-summary-grid.has-savings .savings-overview>div+div{border-left:0;border-top:1px solid var(--border);padding-left:0;padding-top:9px}}
 @media(max-width:1000px){.solar-summary-grid.has-savings{grid-template-columns:1fr}}
 @media(max-width:760px){.solar-summary-grid>.panel{padding:16px}.solar-summary-grid .consumption-summary,.solar-summary-grid .savings-overview{grid-template-columns:1fr;gap:10px}.solar-summary-grid .savings-overview>div+div{padding-left:0}}
+
+
+/* Align both summary tiles and remove excess vertical whitespace. */
+.solar-summary-grid{align-items:stretch}
+.solar-summary-grid>.panel{min-height:0;padding:16px 18px;gap:12px}
+.solar-summary-grid .panel-heading{margin:0;align-items:center}
+.solar-summary-grid .panel-heading h2{margin:0 0 3px}
+.solar-summary-grid .panel-heading .muted{margin:0;line-height:1.4}
+.solar-summary-grid .consumption-summary,.solar-summary-grid .savings-overview{gap:14px;flex:1;align-items:start}
+.solar-summary-grid .consumption-total strong,.solar-summary-grid .savings-overview .latest-amount{font-size:clamp(23px,2.05vw,33px);margin:6px 0;line-height:1.2;letter-spacing:-1px}
+.solar-summary-grid .savings-month-value{margin:6px 0;line-height:1.2;font-size:clamp(21px,1.85vw,30px)}
+.solar-summary-grid .consumption-summary p,.solar-summary-grid .savings-overview p{margin:4px 0 0;line-height:1.4}
+.solar-summary-grid .consumption-progress{margin:9px 0 6px}
+.solar-summary-grid .solar-summary-footer{margin:0;margin-top:auto;min-width:0}
+.solar-summary-grid .solar-summary-action,.solar-summary-grid .savings-details summary{box-sizing:border-box;min-height:34px;padding:8px 11px;border-radius:7px;font-size:12px;font-weight:600;line-height:1.4;text-align:left;color:#155b43;background:#f5f8f4;border:1px solid var(--border)}
+.solar-summary-grid .solar-summary-action{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%}
+.solar-summary-grid .solar-summary-action:hover,.solar-summary-grid .savings-details summary:hover{background:#eaf2e8}
+.solar-summary-grid .savings-details summary{border:0}
+.solar-summary-grid .savings-details[open] summary{border-bottom:1px solid var(--border);border-radius:7px 7px 0 0}
+.solar-summary-grid:has(.savings-details[open]){align-items:start}
+.solar-summary-grid:has(.savings-details[open]) .consumption-summary{flex:initial}
+@media(max-width:760px){.solar-summary-grid>.panel{padding:14px;gap:10px}}
