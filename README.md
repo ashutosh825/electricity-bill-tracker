@@ -17,3 +17,6 @@ Create a Supabase project, run `supabase/schema.sql` in its SQL editor, and conf
 Monthly billable energy estimate = max(0, import - export - opening surplus). Expected closing surplus = max(0, opening surplus + export - import). This is an arithmetic reconciliation, not an authoritative tariff calculation. Rates and any payout rate are user-supplied estimates. Annual cycle is 12 consecutive months starting at the selected month; reset behavior and actual settlement are determined by the utility. PDF text extraction is heuristic, requires manual review, and cannot read image-only scans. Uploaded PDFs are processed in the browser; original PDFs are not stored.
 
 The original ChatGPT Sites source code and database are not included. Existing data must be migrated separately using a compatible JSON backup or manual entries.
+
+## Official updates
+The read-only announcements shown to every user are maintained in `src/officialUpdates.js`. To publish a website change, add an entry with a unique ID, ISO date, title, category and notes (optionally a source URL), then commit to the production branch. The Vercel deployment publishes the new feed. Existing personal update records in ledger backups are retained for compatibility but are not displayed as official announcements.
