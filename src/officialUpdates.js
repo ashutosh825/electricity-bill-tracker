@@ -3,6 +3,13 @@
 // Dates are ISO calendar dates; entries with the same date retain file order.
 export const officialUpdates = [
   {
+    id: 'puvvnl-tariff-reference',
+    date: '2026-12-16',
+    title: 'PuVVNL urban domestic tariff reference',
+    category: 'Website',
+    notes: 'A separate reference table under Tariff rules now shows the urban domestic energy slabs and fixed charge supplied by the maintainer for PuVVNL users. Existing billing preferences and calculations are unchanged.'
+  },
+  {
     id: 'household-consumption',
     date: '2026-12-16',
     title: 'Track actual household electricity consumption',
