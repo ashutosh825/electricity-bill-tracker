@@ -198,3 +198,17 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .google-auth-button svg{flex-shrink:0}
 .auth-divider{display:flex;align-items:center;gap:12px;margin:21px 0;color:#78867a;font-size:12px;white-space:nowrap}
 .auth-divider::before,.auth-divider::after{content:'';height:1px;background:#e0e8df;flex:1}
+
+
+/* First-login setup uses the shared auth card, dropdown and motion system. */
+.setup-card{width:min(100%,500px)}
+.setup-field{margin:0 0 22px}
+.setup-field-title{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.setup-field-title b{display:block;font-size:14px;color:#233c2d}
+.setup-field-title small{display:block;font-size:12px;color:#718076;margin-top:3px}
+.setup-field .dropdown-trigger{min-height:44px;font-size:14px;font-weight:500}
+.setup-field .dropdown-menu{width:100%;max-width:none}
+.setup-preview{display:flex;align-items:center;gap:7px;padding:10px 12px;background:#eef5ec;color:#346146;border-radius:8px;margin:9px 0 0;font-size:12px}
+.setup-distributor-label{font-weight:500}
+.setup-card .auth-footer{margin-top:16px}
+.utility-card>div:last-child,.brand-row>div:last-child{min-width:0;overflow-wrap:anywhere}
