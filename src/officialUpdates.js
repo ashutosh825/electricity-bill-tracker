@@ -3,6 +3,13 @@
 // Dates are ISO calendar dates; entries with the same date retain file order.
 export const officialUpdates = [
   {
+    id: 'estimated-solar-energy-savings',
+    date: '2026-12-16',
+    title: 'Estimated solar energy-charge savings',
+    category: 'Website',
+    notes: 'PuVVNL users can now view monthly and annual estimated energy-charge savings using their actual household consumption and the supplied progressive tariff slabs. Future surplus benefits, settlement payouts, fixed charges, duty and other adjustments are excluded. Missing generation data is not treated as zero.'
+  },
+  {
     id: 'puvvnl-tariff-reference',
     date: '2026-12-16',
     title: 'PuVVNL urban domestic tariff reference',
