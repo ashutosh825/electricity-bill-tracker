@@ -239,3 +239,5 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .account-section button:not(.password-toggle){font-size:13px}
 .account-dialog-footer{display:flex;justify-content:flex-end;margin-top:16px}
 @media(max-width:760px){aside .storage{display:flex;align-items:center;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:6px}.storage .utility-card{display:none}.storage .profile{border:0;padding:7px 4px;flex:1;min-width:0}.storage .signout{flex-shrink:0}.account-dialog{padding:18px}.account-dialog-head h2{font-size:21px}}
+
+.brand-home{color:inherit;text-decoration:none;cursor:pointer;border-radius:10px;transition:background-color var(--motion-fast) ease}.brand-home:hover{background:#edf4ed}.brand-home:focus-visible{outline:2px solid #79aa89;outline-offset:3px}
