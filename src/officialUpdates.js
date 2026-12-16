@@ -1,0 +1,26 @@
+// Published by the site maintainer through GitHub. Never read announcements
+// from individual user ledgers. Add a new entry whenever releasing a feature.
+// Dates are ISO calendar dates; entries with the same date retain file order.
+export const officialUpdates = [
+  {
+    id: 'maintainer-updates',
+    date: '2026-12-16',
+    title: 'Official updates are now shared across all accounts',
+    category: 'Website',
+    notes: 'This page is now a read-only release feed maintained by the Solar Ledger developer. Website improvements and announcements are published here for all users.'
+  },
+  {
+    id: 'account-preferences',
+    date: '2026-12-16',
+    title: 'Personalised workspaces and account settings',
+    category: 'Account',
+    notes: 'New users choose their annual billing cycle and electricity distributor during setup. Existing users can edit their display name and set or change their password from the profile section at the bottom of the sidebar.'
+  },
+  {
+    id: 'authentication',
+    date: '2026-12-16',
+    title: 'New login methods',
+    category: 'Account',
+    notes: 'Email and password authentication is available alongside the original email-link option. A Continue with Google option has also been added; availability depends on the configured Google OAuth provider.'
+  }
+];
