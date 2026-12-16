@@ -240,3 +240,22 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .account-dialog-footer{display:flex;justify-content:flex-end;margin-top:16px}
 @media(max-width:760px){aside .storage{display:flex;align-items:center;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:6px}.storage .utility-card{display:none}.storage .profile{border:0;padding:7px 4px;flex:1;min-width:0}.storage .signout{flex-shrink:0}.account-dialog{padding:18px}.account-dialog-head h2{font-size:21px}}
 
+
+
+/* Shared maintainer announcements, consistent with the dashboard. */
+.official-feed>.panel-heading{align-items:center}
+.official-label,.official-category,.official-latest{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.official-label{color:#155b43;background:#e6f1e7}
+.official-notice{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#f1f6ef;border:1px solid #dce7da;border-radius:9px;color:#546e5c;font-size:13px;margin-bottom:10px}
+.official-notice svg{flex-shrink:0;color:#39785c}
+.official-entry{display:flex;gap:15px;padding:22px 2px;border-bottom:1px solid var(--border)}
+.official-entry:last-child{border-bottom:0;padding-bottom:8px}
+.official-marker{flex-shrink:0;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#e7f0e6;color:#317656}
+.official-body{min-width:0;flex:1}
+.official-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.official-category{background:#eff3ef;color:#65786a}
+.official-latest{background:#e5f2e6;color:#32734c}
+.official-body h3{margin:8px 0 6px;font-size:17px}
+.official-body p{margin:0;color:#526459;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.official-body a{display:inline-block;margin-top:9px;color:var(--green)}
+@media(max-width:760px){.official-entry{gap:10px;padding:17px 0}.official-marker{width:30px;height:30px}.official-body h3{font-size:15px}.official-notice{align-items:flex-start}}
