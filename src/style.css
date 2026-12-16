@@ -344,3 +344,20 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .consumption-preview p{margin:5px 0 0}
 .consumption-preview strong{font-size:22px;white-space:nowrap;color:#155b43;letter-spacing:-.5px}
 @media(max-width:760px){.consumption-summary{grid-template-columns:1fr;gap:12px}.consumption-preview{align-items:flex-start;flex-direction:column;gap:7px}}
+
+
+/* Solar savings: energy charges only, separate from any future settlement. */
+.solar-savings-panel .panel-heading{align-items:center;margin-bottom:16px}
+.solar-savings-panel .panel-heading .icon-box{font-size:19px;font-weight:650}
+.savings-overview{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+.savings-overview>div+div{border-left:1px solid var(--border);padding-left:24px}
+.savings-overview .latest-amount{color:#155b43;margin:6px 0}
+.savings-month-value{font-size:clamp(23px,2.4vw,32px);font-weight:680;color:#235c45;letter-spacing:-.8px;margin:6px 0}
+.savings-overview p{margin:5px 0 0;line-height:1.5}
+.savings-details{margin-top:16px;border:1px solid var(--border);border-radius:8px}
+.savings-details summary{padding:12px 14px;cursor:pointer;color:#155b43;background:#f5f8f4;font-weight:600;border-radius:8px}
+.savings-details[open] summary{border-bottom:1px solid var(--border);border-radius:8px 8px 0 0}
+.savings-details .scroll{padding:0 12px}
+.savings-details td:last-child{color:#155b43}
+.savings-estimate{display:block;font-size:10px;color:var(--muted)}
+@media(max-width:760px){.savings-overview{grid-template-columns:1fr;gap:14px}.savings-overview>div+div{padding-left:0;border-left:0;border-top:1px solid var(--border);padding-top:13px}}
