@@ -3,6 +3,13 @@
 // Dates are ISO calendar dates; entries with the same date retain file order.
 export const officialUpdates = [
   {
+    id: 'household-consumption',
+    date: '2026-12-16',
+    title: 'Track actual household electricity consumption',
+    category: 'Website',
+    notes: 'Enter optional inverter solar generation in any monthly bill. The dashboard now calculates household consumption using import plus generation minus export and displays the coverage of the annual cycle. Monthly records show generation and consumption; missing readings are not treated as zero.'
+  },
+  {
     id: 'interactive-bill-comparison',
     date: '2026-12-16',
     title: 'Interactive monthly bill comparisons',
