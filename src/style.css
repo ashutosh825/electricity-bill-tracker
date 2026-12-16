@@ -326,3 +326,21 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 @keyframes cmp-grow{from{transform:scaleX(0);opacity:.4}to{transform:scaleX(1);opacity:1}}
 @media(max-width:1050px){.cmp-chart-grid{grid-template-columns:1fr}.cmp-insight-grid{grid-template-columns:1fr}}
 @media(max-width:760px){.cmp-picker{grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);gap:7px}.cmp-picker .dropdown-trigger{font-size:11px;padding:7px;gap:4px}.cmp-picker .dropdown-trigger>svg:first-child{display:none}.cmp-picker .dropdown-menu{min-width:140px}.cmp-picker>.dropdown-field:last-child .dropdown-menu{left:auto;right:0}.cmp-swap{height:42px}.cmp-cards .metric-label{font-size:12px}.cmp-card-value{font-size:22px}.cmp-change{font-size:11px}.cmp-chart-grid{gap:0}.cmp-trend-select{min-width:120px}.cmp-trend-select .dropdown-trigger{font-size:12px}.cmp-bar-row{grid-template-columns:minmax(0,1fr) 84px}.cmp-axis{padding-right:92px}}
+
+
+/* Optional inverter generation and calculated household consumption. */
+.consumption-panel .panel-heading{align-items:center;margin-bottom:17px}
+.consumption-summary{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center}
+.consumption-total>span,.consumption-coverage>span{font-size:13px;font-weight:600;color:#4c6152}
+.consumption-total strong{display:block;font-size:clamp(28px,3vw,42px);font-weight:700;letter-spacing:-1.4px;margin:5px 0;color:#183e2f}
+.consumption-total strong small{font-size:14px;font-weight:500;letter-spacing:0;color:var(--muted)}
+.consumption-summary p{margin:4px 0 10px;line-height:1.5}
+.consumption-progress{height:8px;background:#eaf1e8;border-radius:8px;overflow:hidden;margin:10px 0 7px}
+.consumption-progress i{display:block;height:100%;background:#377d60;border-radius:8px;transition:width 300ms var(--motion-ease)}
+.consumption-coverage button{font-size:12px}
+.consumption-note{font-size:12px;color:var(--muted);margin:15px 0 0;padding-top:12px;border-top:1px solid var(--border);line-height:1.5}
+.optional-label{font-size:11px;color:#6d8070;font-weight:400;margin-left:3px}
+.consumption-preview{display:flex;align-items:center;justify-content:space-between;gap:15px;border:1px solid #d5e5d4;background:#f1f7ef;padding:14px 16px;border-radius:9px;margin:15px 0}
+.consumption-preview p{margin:5px 0 0}
+.consumption-preview strong{font-size:22px;white-space:nowrap;color:#155b43;letter-spacing:-.5px}
+@media(max-width:760px){.consumption-summary{grid-template-columns:1fr;gap:12px}.consumption-preview{align-items:flex-start;flex-direction:column;gap:7px}}
