@@ -3,6 +3,13 @@
 // Dates are ISO calendar dates; entries with the same date retain file order.
 export const officialUpdates = [
   {
+    id: 'interactive-bill-comparison',
+    date: '2026-12-16',
+    title: 'Interactive monthly bill comparisons',
+    category: 'Website',
+    notes: 'Compare any two saved months across annual cycles, swap selections, explore interactive energy and charge charts, review exact and percentage differences, and select historical bars to change the comparison month. Missing values are clearly distinguished from zero.'
+  },
+  {
     id: 'maintainer-updates',
     date: '2026-12-16',
     title: 'Official updates are now shared across all accounts',
