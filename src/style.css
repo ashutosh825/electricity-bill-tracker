@@ -437,3 +437,62 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .savings-dialog-footer span{font-size:12px}
 .savings-dialog-footer button{font-size:12px;flex-shrink:0}
 @media(max-width:760px){.savings-dialog-content{padding:15px}.savings-dialog-head h2{font-size:18px}.savings-dialog-total strong{font-size:23px}.savings-dialog-table th,.savings-dialog-table td{padding:8px 9px}}
+
+
+/* Monthly records: compact, grouped and easy to scan. */
+.monthly-records{padding:0;min-width:0}
+.records-heading{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 22px 15px}
+.records-heading h2{margin:0 0 5px;font-size:19px;letter-spacing:-.4px}
+.records-heading p{margin:0;font-size:12px}
+.records-coverage{width:min(220px,35%);flex-shrink:0}
+.records-coverage>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px;color:var(--muted);margin-bottom:7px}
+.records-coverage b{font-size:11px;color:#235c45;white-space:nowrap}
+.records-progress{height:6px;background:#eaf0e8;border-radius:6px;overflow:hidden}
+.records-progress i{display:block;height:100%;background:#377d60;border-radius:6px;transition:width 300ms var(--motion-ease)}
+.records-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 22px 15px}
+.records-filters{display:flex;flex-wrap:wrap;gap:4px;padding:3px;background:#f3f6f2;border:1px solid #e3e9e1;border-radius:8px}
+.records-filters button{background:transparent;border:1px solid transparent;color:#617365;box-shadow:none;font-size:12px;font-weight:550;padding:6px 9px;gap:6px;border-radius:6px}
+.records-filters button.selected{background:#fff;border-color:#dce7da;color:#155b43;box-shadow:0 1px 3px #183b260c}
+.records-filters button span{font-size:10px;line-height:1.4;padding:1px 5px;border-radius:4px;background:#e8eee6;color:#546a59}
+.records-filters button.selected span{background:#e3f0e4;color:#286247}
+.records-sort{min-width:132px}
+.records-sort .dropdown-trigger{min-height:34px;font-size:12px;padding:6px 10px}
+.records-sort .dropdown-menu{left:auto;right:0}
+.records-scroll{border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.records-table{min-width:1030px;font-size:12px;font-variant-numeric:tabular-nums}
+.records-table th,.records-table td{padding:11px 10px;text-align:right;border-bottom:1px solid #e8eee7}
+.records-table thead th{background:#f4f7f3;color:#5c7163;font-weight:600}
+.records-table .records-groups th{padding-top:10px;padding-bottom:8px;font-size:11px;text-align:center;border-bottom:1px solid #e1e9e0}
+.records-groups th>span{display:inline-flex;align-items:center;gap:6px}
+.records-table .records-groups th[colspan]{border-left:1px solid #e1e9e0}
+.records-table .records-columns th{font-size:11px;padding-top:8px;padding-bottom:9px}
+.records-table .records-columns small{display:block;font-weight:400;font-size:10px;color:#78877c;margin-top:2px}
+.records-table .records-month-head,.records-table tbody th{text-align:left;padding-left:22px}
+.records-table tbody th{background:transparent;color:#253d30;font-size:12px;font-weight:550}
+.records-table tbody tr:nth-child(even){background:#fafcf9}
+.records-table tbody tr:hover{background:#f0f6ee}
+.records-table tbody tr{transition:background-color var(--motion-fast) ease}
+.records-table tbody tr:last-child>*{border-bottom:0}
+.records-table .records-import{color:#377d60}
+.records-table .records-export{color:#9a7128}
+.records-table .records-consumption{color:#205f45;font-weight:650;background:#eff6ed99}
+.records-table .records-amount{color:#243d30;font-weight:650}
+.records-table td:nth-last-child(-n+2){text-align:center}
+.records-table td:last-child,.records-table th:last-child{padding-right:22px}
+.records-month{display:flex;align-items:center;gap:8px}
+.records-month-icon{display:inline-grid;place-items:center;width:26px;height:26px;background:#eaf1e8;border-radius:6px;color:#64836c;flex-shrink:0}
+.records-status{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:600;padding:4px 7px;border-radius:6px}
+.records-status.matched{background:#e7f2e6;color:#40734e}
+.records-status.review{background:#fff0d4;color:#946419}
+.records-actions{display:flex;justify-content:center;gap:5px}
+.records-actions button{padding:5px 8px;font-size:11px;line-height:1.5;border-radius:6px}
+.records-edit{background:#eef5ed;color:#155b43;border:1px solid #d9e8d8}
+.records-edit:hover{background:#deeddf}
+.records-delete{background:#fff;color:#a34b43;border:1px solid #eadbd7}
+.records-delete:hover{background:#fff0ed}
+.records-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;padding:12px 22px;color:var(--muted);font-size:11px}
+.records-empty{text-align:center;padding:28px 18px}
+.records-empty .icon-box{margin:0 auto 9px}
+.records-empty b{display:block}
+.records-empty p{margin:7px 0 12px}
+@media(max-width:760px){.records-heading{padding:16px;gap:12px;flex-wrap:wrap}.records-coverage{width:100%;max-width:260px}.records-toolbar{padding:0 16px 12px;gap:9px}.records-table tbody th,.records-table .records-month-head{padding-left:16px}.records-table td:last-child,.records-table th:last-child{padding-right:16px}.records-footer{padding:10px 16px}.records-filters button{padding:5px 6px;font-size:11px}}
