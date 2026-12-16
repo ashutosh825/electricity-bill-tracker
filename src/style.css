@@ -496,3 +496,10 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .records-empty b{display:block}
 .records-empty p{margin:7px 0 12px}
 @media(max-width:760px){.records-heading{padding:16px;gap:12px;flex-wrap:wrap}.records-coverage{width:100%;max-width:260px}.records-toolbar{padding:0 16px 12px;gap:9px}.records-table tbody th,.records-table .records-month-head{padding-left:16px}.records-table td:last-child,.records-table th:last-child{padding-right:16px}.records-footer{padding:10px 16px}.records-filters button{padding:5px 6px;font-size:11px}}
+
+
+/* Signed net grid usage in the monthly consumption popup. */
+.savings-dialog-table .consumption-net{font-weight:650}
+.savings-dialog-table .consumption-net.positive{color:#b13e3e}
+.savings-dialog-table .consumption-net.negative{color:#24734e}
+.savings-dialog-table .consumption-net.neutral{color:var(--muted)}
