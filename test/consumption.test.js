@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {householdConsumption,consumptionSummary,empty,validate,warnings} from '../src/ledger.js';
+test('consumption uses import plus generation minus export',()=>{assert.equal(householdConsumption({import:230.96,export:405.8,generation:500}),325.16)});
+test('missing generation and zero generation are distinct',()=>{assert.equal(householdConsumption({import:100,export:0}),null);assert.equal(householdConsumption({import:100,export:0,generation:''}),null);assert.equal(householdConsumption({import:100,export:0,generation:0}),100);assert.equal(householdConsumption({import:0,export:0,generation:0}),0)});
+test('invalid or incomplete readings do not become consumption totals',()=>{assert.equal(householdConsumption({import:100,export:200,generation:150}),null);assert.equal(householdConsumption({import:100,export:0,generation:-1}),null);assert.equal(householdConsumption({import:'',export:0,generation:100}),null)});
+test('cycle total reports coverage and excludes incomplete months',()=>{assert.deepEqual(consumptionSummary([{import:100,export:50,generation:150},{import:300,export:0},{import:20,export:0,generation:0}]),{total:220,generation:150,count:2,recorded:3});assert.equal(consumptionSummary([]).total,null)});
+test('backups support old records and reject negative generation',()=>{const d={...empty(),bills:[{month:'2026-04',import:100,export:0}]};assert.equal(validate(d),d);let failed=false;try{validate({...d,bills:[{...d.bills[0],generation:-1}]})}catch{failed=true}assert.equal(failed,true);assert.equal(warnings({import:100,export:200,generation:100}).length,1)});
