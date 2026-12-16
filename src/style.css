@@ -212,3 +212,30 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .setup-distributor-label{font-weight:500}
 .setup-card .auth-footer{margin-top:16px}
 .utility-card>div:last-child,.brand-row>div:last-child{min-width:0;overflow-wrap:anywhere}
+
+
+/* Account access belongs to the profile at the bottom of the sidebar. */
+.profile-button{width:100%;background:transparent;color:#23322b;border:0;border-top:1px solid var(--border);border-radius:0;text-align:left;justify-content:flex-start;gap:10px;white-space:normal;font-weight:500}
+.profile-button:hover:not(:disabled){background:#edf4ed;filter:none}
+.profile-button .profile-copy{flex:1;min-width:0}
+.profile-button .profile-copy b{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.profile-button .profile-copy small{font-size:12px;line-height:1.4;margin-top:2px}
+.profile-button>svg{flex-shrink:0;color:#728477}
+.account-dialog{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 40px);border:1px solid var(--border);border-radius:16px;padding:24px;color:#23322b;background:white;box-shadow:0 24px 70px #183b2630;overflow-y:auto}
+.account-dialog[open]{animation:dropdown-in var(--motion-normal) var(--motion-ease)}
+.account-dialog::backdrop{background:#18352e65;backdrop-filter:blur(3px)}
+.account-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
+.account-dialog-head h2{font-size:24px;margin:6px 0 0;letter-spacing:-.8px}
+.account-close{background:#eef4ed;color:#52685a;border:0;padding:0;width:32px;height:32px;font-size:23px;font-weight:400;border-radius:8px}
+.account-identity{display:flex;align-items:center;gap:12px;background:#f1f6ef;border:1px solid #dce7da;padding:12px;border-radius:10px}
+.account-identity .avatar{width:42px;height:42px}
+.account-identity>div:last-child{min-width:0;overflow-wrap:anywhere}
+.account-identity small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.account-section{border-bottom:1px solid var(--border);padding:18px 0}
+.account-section h3{margin:0 0 6px;font-size:15px}
+.account-section p{margin:0 0 14px;line-height:1.5}
+.account-section label{margin-bottom:12px}
+.account-section input{min-height:40px}
+.account-section button:not(.password-toggle){font-size:13px}
+.account-dialog-footer{display:flex;justify-content:flex-end;margin-top:16px}
+@media(max-width:760px){aside .storage{display:flex;align-items:center;gap:8px;margin-top:8px;border-top:1px solid var(--border);padding-top:6px}.storage .utility-card{display:none}.storage .profile{border:0;padding:7px 4px;flex:1;min-width:0}.storage .signout{flex-shrink:0}.account-dialog{padding:18px}.account-dialog-head h2{font-size:21px}}
