@@ -113,3 +113,54 @@
 .icon-action:hover{background:#edf4ed;color:#155b43}
 .recent-empty{padding:18px 22px;margin:0}
 @media(max-width:760px){.recent-bills>.panel-heading{padding:16px}.recent-bills th,.recent-bills td{padding:12px}.recent-bills th:first-child,.recent-bills td:first-child{padding-left:16px}.recent-bills table{font-size:13px}.energy-chart{max-height:none}.recent-bills>.panel-heading button{font-size:12px;padding:8px}}
+
+
+/* Shared motion and accessible custom dropdowns. */
+:root{--motion-fast:140ms;--motion-normal:220ms;--motion-ease:cubic-bezier(.2,.75,.25,1)}
+button,.outline,.bill-detail-button,.icon-action,nav button{transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease,border-color var(--motion-fast) ease,box-shadow var(--motion-normal) var(--motion-ease),transform var(--motion-fast) var(--motion-ease)}
+button:not(:disabled):active{transform:scale(.98)}
+button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outline-offset:3px}
+.cycle-group{overflow:visible;align-items:stretch}
+.cycle-group>button:first-child{border-radius:8px 0 0 8px}
+.cycle-group>button:last-child{border-radius:0 8px 8px 0}
+.dropdown{position:relative;min-width:0;color:#155b43}
+.dropdown-trigger{width:100%;min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 11px;font-size:13px;font-weight:550;text-align:left}
+.dropdown-trigger:hover,.dropdown-trigger.is-open{background:#f2f7f1;color:#155b43;filter:none}
+.dropdown-trigger.is-open{border-color:#83ae91;box-shadow:0 0 0 3px #83ae911c}
+.dropdown-value{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dropdown-chevron{flex-shrink:0;transition:transform var(--motion-normal) var(--motion-ease)}
+.is-open .dropdown-chevron{transform:rotate(180deg)}
+.cycle-dropdown{min-width:210px;flex:1;border-inline:1px solid var(--border)}
+.cycle-group .cycle-dropdown .dropdown-trigger{height:100%;border:0;border-radius:0;padding:8px 10px;font-size:13px;font-weight:600;line-height:1.4;white-space:nowrap}
+.cycle-group .dropdown-trigger.is-open{box-shadow:inset 0 0 0 1px #83ae91}
+.cycle-group .dropdown-trigger:focus-visible{outline-offset:-3px}
+.dropdown-menu{position:absolute;top:calc(100% + 7px);left:0;right:0;min-width:100%;width:max-content;max-width:min(330px,calc(100vw - 32px));padding:5px;background:white;border:1px solid #dce6db;border-radius:10px;box-shadow:0 9px 25px #183b261b,0 2px 6px #183b2609;z-index:50;max-height:270px;overflow-y:auto;overscroll-behavior:contain;animation:dropdown-in 170ms var(--motion-ease);transform-origin:top center}
+.dropdown-option{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 11px;min-height:34px;border-radius:6px;font-size:13px;line-height:1.4;color:#43584b;cursor:pointer;white-space:nowrap;transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease}
+.dropdown-option.is-selected{background:#e9f3e9;color:#155b43;font-weight:650}
+.dropdown-option[data-active=true]{background:#e1eee2;color:#155b43}
+.dropdown-option svg{flex-shrink:0}
+.chart-dropdown{min-width:105px;align-self:flex-start}
+.chart-dropdown .dropdown-menu{left:auto;right:0}
+.chart-dropdown .dropdown-trigger{font-size:12px;font-weight:500;color:#435449}
+.dropdown-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dropdown-field>span{font-size:13px;font-weight:550}
+.dropdown-field .dropdown-menu{width:100%}
+.dropdown-field .dropdown-trigger{min-height:40px}
+.topbar{z-index:40}
+.page-motion{animation:page-in var(--motion-normal) var(--motion-ease)}
+.cards article{transition:box-shadow var(--motion-normal) var(--motion-ease),border-color var(--motion-normal) ease;animation:card-in 240ms var(--motion-ease) backwards}
+.cards article:nth-child(2){animation-delay:28ms}
+.cards article:nth-child(3){animation-delay:56ms}
+.cards article:nth-child(4){animation-delay:84ms}
+.cards article:hover{border-color:#bfd5c4;box-shadow:0 4px 14px #254d3310}
+.energy-bar{transform-box:fill-box;transform-origin:center bottom;animation:bar-in 410ms var(--motion-ease) backwards;transition:opacity var(--motion-fast) ease}
+.energy-bar:hover{opacity:.78}
+.recent-bills tbody tr{transition:background-color var(--motion-fast) ease}
+.status.visible.success-toast{animation:toast-in var(--motion-normal) var(--motion-ease)}
+@keyframes dropdown-in{from{opacity:0;transform:translateY(-5px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes page-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes card-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes bar-in{from{transform:scaleY(0);opacity:.35}to{transform:scaleY(1);opacity:1}}
+@keyframes toast-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.cycle-dropdown{min-width:165px}.cycle-group .cycle-dropdown .dropdown-trigger{font-size:11px;gap:5px;padding:8px 6px}.cycle-dropdown .dropdown-menu{max-width:calc(100vw - 40px)}.dropdown-option{min-height:40px}.chart-dropdown .dropdown-trigger{min-height:36px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}button:not(:disabled):active{transform:none}}
