@@ -515,3 +515,53 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .savings-dialog-table[aria-label="Monthly electricity consumption table"] thead th:nth-child(n+5),.savings-dialog-table[aria-label="Monthly electricity consumption table"] tbody td:nth-child(n+5){border-left:1px solid #dce7da}
 .savings-dialog-table[aria-label="Monthly electricity consumption table"] thead th:nth-child(n+5){background:#eaf2e8}
 .savings-dialog-table[aria-label="Monthly electricity consumption table"] tbody td:nth-child(n+5){background:#f5f9f4}
+
+/* Monthly bill dashboard */
+.records-month-link{justify-content:flex-start;text-align:left;gap:8px;border:0;background:transparent;color:#205d44;font:inherit;font-weight:640;padding:0;box-shadow:none;border-radius:6px;white-space:nowrap}
+.records-month-link:hover:not(:disabled){color:#123f30;background:transparent;filter:none;text-decoration:underline;text-underline-offset:3px}
+.records-month-link .records-month-icon{color:#39785b}
+.month-link-arrow{color:#779788;font-size:19px;line-height:1;margin-left:4px}
+.monthly-records{scroll-margin-top:110px}
+.month-dashboard{min-width:0}
+.month-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:17px}
+.month-back{font-size:13px}
+.month-switcher{display:flex;align-items:center;gap:5px}
+.month-switcher>button{font-size:21px;line-height:1;padding:8px 12px;min-height:38px}
+.month-picker{min-width:180px}
+.month-picker .dropdown-trigger{min-height:38px}
+.month-banner{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:24px 28px;margin-bottom:23px;border:1px solid #c9ddcc;border-radius:14px;background:linear-gradient(110deg,#e7f2e7,#f2f7ef);color:#153d2d}
+.month-banner h1{font-size:clamp(29px,3vw,43px);font-weight:730;margin:6px 0 8px;letter-spacing:-1.5px}
+.month-banner-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#566e5d;font-size:13px}
+.month-banner>button{flex-shrink:0}
+.month-metrics .metric-label{white-space:normal}
+.month-metrics .metric-bottom{line-height:1.4}
+.month-positive{color:#b7433b!important}
+.month-negative{color:#23734c!important}
+.month-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px;align-items:stretch}
+.month-layout>.panel{margin:0;min-width:0}
+.month-layout .panel-heading .muted{font-size:12px;line-height:1.45}
+.month-primary-value{font-size:clamp(27px,2.4vw,37px);font-weight:720;line-height:1.2;letter-spacing:-1px;font-variant-numeric:tabular-nums;color:#205e45;margin:6px 0 5px}
+.month-billing-panel .month-primary-value{color:#243d30}
+.month-surplus-panel .month-primary-value{color:#624887}
+.month-hero-note{margin:0 0 16px;font-size:12px}
+.month-energy-bars{display:grid;gap:12px;margin-top:16px}
+.month-bar-row>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:12px;color:#586c60;margin-bottom:6px}
+.month-bar-row b{font-size:12px;color:#263b2e;white-space:nowrap;font-variant-numeric:tabular-nums}
+.month-bar-track{height:9px;border-radius:6px;background:#edf2ed;overflow:hidden}
+.month-bar-track i{display:block;height:100%;border-radius:6px;transition:width 240ms ease}
+.month-detail-list{margin:14px 0 0;padding:0;border-top:1px solid #e0e9df}
+.month-detail-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;margin:0;border-bottom:1px solid #edf2ed;font-size:13px;color:#627367}
+.month-detail-list>div:last-child{border-bottom:0;padding-bottom:0}
+.month-detail-list dd{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.month-note{font-size:12px;line-height:1.5;margin:14px 0 0}
+.month-charge-details{margin-top:15px;border-top:1px solid #dfe8df;padding-top:12px;font-size:13px}
+.month-charge-details summary{color:#205d44;cursor:pointer;font-weight:600}
+.month-savings-panel .icon-box{font-weight:700;font-size:20px}
+.month-alert-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.month-alert-list li{margin:0;font-size:13px;line-height:1.5}
+.month-check-ok{margin:0;background:#eaf4e9;border:1px solid #d8e8d6;border-radius:8px;color:#346b47;padding:12px;font-size:13px}
+.month-saved-notes{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 0;color:#54675a;font-size:13px;line-height:1.5}
+.month-bottom-layout .month-detail-list{margin-top:0}
+@media(max-width:1000px){.month-layout{grid-template-columns:1fr;gap:12px}.month-banner{padding:20px}}
+@media(max-width:760px){.month-navigation{gap:10px}.month-picker{min-width:150px}.month-banner{padding:16px;flex-wrap:wrap;gap:12px}.month-banner h1{font-size:28px}.month-banner-meta{font-size:12px}.month-primary-value{font-size:29px}.month-metrics .metric-value{font-size:24px}.month-metrics .metric-label{font-size:12px}.month-metrics .metric-bottom{font-size:11px}.monthly-records{scroll-margin-top:12px}}
+@media(max-width:420px){.month-switcher{width:100%}.month-picker{flex:1;min-width:0}.month-switcher>button{flex-shrink:0}.month-picker .dropdown-trigger{width:100%}}
