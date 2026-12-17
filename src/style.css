@@ -757,3 +757,42 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
  .bill-entry-open .bill-entry-fields{margin-top:12px}
  .bill-entry-mobile-cancel{display:inline-flex;min-height:44px}
 }
+
+/* Compact mobile cycle switcher in the brand header; desktop toolbar stays intact. */
+.mobile-header-cycle{display:none}
+.monthly-provisional-note{font-size:12px;font-weight:400;line-height:1.5;margin:6px 0 0;color:var(--muted);background:none;border:0;padding:0}
+@media(max-width:900px){
+ .shell>aside .brand-row{display:grid;grid-template-columns:auto minmax(0,auto) minmax(0,1fr) auto;gap:clamp(4px,1.3vw,12px);align-items:center}
+ .shell>aside .brand-row>div:nth-child(2){min-width:0;overflow-wrap:normal}
+ .shell>aside .brand{font-size:clamp(14px,3vw,22px);letter-spacing:-.45px;white-space:nowrap}
+ .shell>aside .brand-sub{font-size:clamp(9px,1.8vw,12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .shell>aside .brand-icon{width:clamp(27px,6vw,42px);height:clamp(27px,6vw,42px);border-radius:9px}
+ .shell>aside .brand-icon svg{width:75%;height:75%}
+ .shell>aside .mobile-menu-toggle{margin:0;width:clamp(36px,8vw,44px);height:44px}
+ .shell>aside .mobile-header-cycle{display:flex;justify-content:center;min-width:0;width:100%;padding:0}
+ .mobile-header-cycle .cycle-group{display:flex;width:100%;max-width:310px;min-width:0;align-items:stretch}
+ .mobile-header-cycle .cycle-group>button{flex:0 0 auto;min-width:25px;width:clamp(25px,5vw,44px);min-height:44px;padding:0;font-size:21px}
+ .mobile-header-cycle .cycle-dropdown{flex:1;min-width:0}
+ .mobile-header-cycle .cycle-dropdown .dropdown-trigger{min-height:44px;padding:3px 4px;justify-content:center;font-size:clamp(10px,2.3vw,13px);line-height:1.25;text-align:center}
+ .mobile-header-cycle .dropdown-value{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;flex:1}
+ .mobile-header-cycle .dropdown-chevron{display:none}
+ .mobile-header-cycle .dropdown-menu{left:50%;right:auto;transform:translateX(-50%);width:max-content;min-width:150px;max-width:min(240px,65vw);animation:none}
+ .mobile-header-cycle .dropdown-option{font-size:12px}
+ .toolbar>.cycle-control{display:none}
+ .toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .shell>aside.mobile-nav-open .mobile-header-cycle{pointer-events:none}
+}
+@media(max-width:430px){
+ .shell>aside{padding-inline:8px}
+ .shell>aside .brand-row{gap:5px}
+ .shell>aside .brand{font-size:13px;letter-spacing:-.4px}
+ .shell>aside .brand-sub{font-size:9px}
+ .mobile-header-cycle .cycle-group>button{width:24px;min-width:24px}
+ .mobile-header-cycle .cycle-dropdown .dropdown-trigger{font-size:10px;padding:3px 2px}
+}
+@media(max-width:350px){
+ .shell>aside .brand{font-size:12px}
+ .shell>aside .brand-icon{width:23px;height:23px}
+ .shell>aside .mobile-menu-toggle{width:34px}
+ .mobile-header-cycle .cycle-group>button{width:22px;min-width:22px}
+}
