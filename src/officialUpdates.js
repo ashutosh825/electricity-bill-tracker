@@ -2,6 +2,10 @@
 // from individual user ledgers. Add a new entry whenever releasing a feature.
 // Dates are ISO calendar dates; entries with the same date retain file order.
 export const officialUpdates = [
+  {"id":"provisional-monthly-readings","date":"2026-12-17","title":"Track current-month readings before your bill arrives","category":"Website","notes":"Enter current import and export meter readings and solar generation to date. Opening readings default to the previous final bill when available. Solar Ledger calculates provisional energy usage, consumption, surplus and applicable energy savings. Asterisks and reading-date notes identify incomplete records until the final PDF is uploaded and saved."},
+  {"id":"monthly-dashboard-navigation","date":"2026-12-17","title":"Individual monthly dashboards","category":"Website","notes":"Select a month in Monthly Bills to open its dedicated dashboard with energy metrics, solar generation, consumption, net usage and bill details."},
+  {"id":"dashboard-layout-refinements","date":"2026-12-17","title":"Improved dashboard and monthly breakdowns","category":"Website","notes":"Compact summary tiles, monthly consumption and savings pop-ups, colour-coded net usage and refined table spacing make energy data easier to read. Provisional notes appear at the bottom of the dashboard and on separate lines in pop-ups; estimated savings are labelled beneath the savings amount."},
+  {"id":"solar-favicon","date":"2026-12-17","title":"New Solar Ledger browser icon","category":"Website","notes":"A golden-orange sun icon now identifies Solar Ledger in browser tabs and bookmarks."},
   {
     id: 'estimated-solar-energy-savings',
     date: '2026-12-16',
