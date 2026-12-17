@@ -731,3 +731,29 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
  .cmp-swap{justify-self:center;width:44px}
  .cmp-picker>.dropdown-field:last-child .dropdown-menu{left:0;right:0}
 }
+
+/* Mobile drawer and on-demand bill entry; keep desktop sidebar layout. */
+.ledger-nav-panel{display:contents}
+.mobile-nav-backdrop,.bill-entry-mobile-heading,.bill-entry-mobile-cancel{display:none}
+@media(max-width:900px){
+ .shell>aside .brand-row{position:relative;z-index:62}
+ .mobile-nav-backdrop{display:block;position:fixed;inset:0;background:#18352e40;z-index:60;touch-action:none}
+ .shell>aside .ledger-nav-panel{display:none}
+ .shell>aside.mobile-nav-open .ledger-nav-panel{display:flex;flex-direction:column;position:fixed;right:12px;top:68px;width:min(320px,66.6667vw);max-height:calc(100dvh - 80px);overflow:auto;overscroll-behavior:contain;background:#f9fbf8;border:1px solid var(--border);border-radius:13px;box-shadow:0 12px 36px #18352e38;padding:12px;z-index:61;gap:10px}
+ .shell>aside.mobile-nav-open nav{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0}
+ .shell>aside nav .nav-heading{margin:8px 0 3px}
+ .shell>aside nav button{width:100%;min-height:44px;justify-content:flex-start;text-align:left}
+ .shell>aside nav button span{min-width:0;overflow-wrap:anywhere}
+ .shell>aside.mobile-nav-open .storage{display:flex;flex-direction:column;align-items:stretch;margin:0;padding-top:9px;gap:4px}
+ .shell>aside .storage .profile{width:100%;flex:auto;min-height:44px}
+ .shell>aside .storage .signout{width:100%;justify-content:flex-start}
+ .bill-entry-mobile-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+ .bill-entry-mobile-heading>div{flex:1 1 110px;min-width:0}
+ .bill-entry-mobile-heading h2{margin:0 0 4px}
+ .bill-entry-mobile-heading p{margin:0;font-size:12px}
+ .bill-entry-mobile-heading>button{min-height:44px;white-space:normal;padding:8px 12px}
+ .bill-entry-desktop-title{display:none}
+ .bill-entry-panel:not(.bill-entry-open) .bill-entry-fields{display:none}
+ .bill-entry-open .bill-entry-fields{margin-top:12px}
+ .bill-entry-mobile-cancel{display:inline-flex;min-height:44px}
+}
