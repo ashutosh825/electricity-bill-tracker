@@ -6,6 +6,7 @@ import {layoutPage,parseBillPages} from './billParser.js';
 import {officialUpdates} from './officialUpdates.js';
 import BillComparison from './BillComparison.jsx';
 import {isPuvvnl,solarSavingsSummary,monthlySolarSavings} from './solarSavings.js';
+import {Analytics} from '@vercel/analytics/react';
 import './style.css';
 const key='solar-ledger-v1';
 const cloud=import.meta.env.VITE_SUPABASE_URL&&import.meta.env.VITE_SUPABASE_ANON_KEY?createClient(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY):null;
@@ -87,11 +88,11 @@ function App(){
  const [session,setSession]=useState(null),[initialized,setInitialized]=useState(!cloud),[recovery,setRecovery]=useState(()=>new URLSearchParams(location.search).get('auth')==='recovery'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery');
  useEffect(()=>{if(!cloud)return;let active=true;const {data:{subscription}}=cloud.auth.onAuthStateChange((event,s)=>{if(!active)return;if(event==='PASSWORD_RECOVERY')setRecovery(true);if(event==='SIGNED_OUT')setRecovery(false);setSession(s);setInitialized(true)});return()=>{active=false;subscription.unsubscribe()}},[]);
  function finishRecovery(){setRecovery(false);history.replaceState(null,'',location.pathname)}
- if(!cloud)return <Ledger session={null}/>;
- if(!initialized)return <main className="login"><section className="panel"><h1>Opening Solar Ledger…</h1></section></main>;
- if(recovery&&session)return <AuthScreen key={'recovery-'+session.user.id} recovery session={session} onComplete={finishRecovery}/>;
- if(!session)return <AuthScreen key="signed-out"/>;
- return <Ledger key={session.user.id} session={session}/>;
+ if(!cloud)return <><Ledger session={null}/><Analytics/></>;
+ if(!initialized)return <><main className="login"><section className="panel"><h1>Opening Solar Ledger…</h1></section></main><Analytics/></>;
+ if(recovery&&session)return <><AuthScreen key={'recovery-'+session.user.id} recovery session={session} onComplete={finishRecovery}/><Analytics/></>;
+ if(!session)return <><AuthScreen key="signed-out"/><Analytics/></>;
+ return <><Ledger key={session.user.id} session={session}/><Analytics/></>;
 }
 
 function SetupScreen({onSave,busy,status}){
