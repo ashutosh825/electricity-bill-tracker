@@ -4,3 +4,13 @@ test('cycle spans years',()=>{const m=cycleMonths(2026,4);assert.equal(m[0],'202
 test('backup validation',()=>{assert.deepEqual(validate(empty()),empty());assert.throws(()=>validate({}));});
 test('PDF text is draft only',()=>assert.deepEqual(parseText('Opening Surplus Solar Units 287.01 Closing Surplus Solar Units 461.85'),{opening:287.01,closing:461.85}));
 test('carry-forward warning',()=>assert.equal(warnings({opening:0,closing:0},{closing:40}).length,1));
+test('installation preferences and tariff overrides validate without changing legacy backups',()=>{
+ const data=empty();
+ assert.doesNotThrow(()=>validate(data));
+ const prefs={...data,settings:{...data.settings,solarCapacity:4.25,location:'Varanasi, Uttar Pradesh',tariffOverride:{slab1:0,slab2:6,slab3:7,fixed:110}}};
+ assert.deepEqual(validate(prefs),prefs);
+ for(const settings of [{solarCapacity:0},{solarCapacity:Infinity},{location:'  '},{tariffOverride:{slab1:-1,slab2:6,slab3:7,fixed:110}},{tariffOverride:{slab1:5}}]){
+  assert.throws(()=>validate({...data,settings:{...data.settings,...settings}}));
+ }
+ assert.doesNotThrow(()=>validate({...prefs,settings:{...prefs.settings,tariffOverride:null}}));
+});
