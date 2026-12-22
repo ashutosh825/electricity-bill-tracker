@@ -818,3 +818,6 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .account-tariff-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 .account-tariff-actions{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:400px){.account-tariff-fields{grid-template-columns:1fr}}
+
+/* Desktop cycle selection: keep both step buttons and the clickable date range. */
+@media(min-width:901px){.toolbar>.cycle-control .cycle-dropdown .dropdown-chevron{display:none}}
