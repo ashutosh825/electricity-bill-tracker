@@ -222,7 +222,8 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .profile-button .profile-copy small{font-size:12px;line-height:1.4;margin-top:2px}
 .profile-button>svg{flex-shrink:0;color:#728477}
 .account-dialog{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 40px);border:1px solid var(--border);border-radius:16px;padding:24px;color:#23322b;background:white;box-shadow:0 24px 70px #183b2630;overflow-y:auto}
-.account-dialog[open]{animation:dropdown-in var(--motion-normal) var(--motion-ease)}
+.account-dialog[open]{animation:dialog-enter 220ms cubic-bezier(.2,.8,.2,1) both}
+.account-dialog[open][data-closing]{animation:dialog-exit 180ms cubic-bezier(.4,0,1,1) both}
 .account-dialog::backdrop{background:#18352e65;backdrop-filter:blur(3px)}
 .account-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
 .account-dialog-head h2{font-size:24px;margin:6px 0 0;letter-spacing:-.8px}
@@ -856,3 +857,13 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
  .bill-dialog-actions>button:first-child{flex:1 1 100%}
  .bill-dialog-actions>button:not(:first-child){flex:1}
 }
+
+/* Shared modal entrance/exit, including the backdrop. */
+.account-dialog{transform-origin:center}
+.account-dialog[open]::backdrop{animation:dialog-backdrop-in 200ms ease-out both}
+.account-dialog[open][data-closing]::backdrop{animation:dialog-backdrop-out 200ms ease-in both}
+@keyframes dialog-enter{from{opacity:0;transform:translateY(10px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes dialog-exit{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(5px) scale(.975)}}
+@keyframes dialog-backdrop-in{from{background:#18352e00;backdrop-filter:blur(0)}to{background:#18352e65;backdrop-filter:blur(3px)}}
+@keyframes dialog-backdrop-out{from{background:#18352e65;backdrop-filter:blur(3px)}to{background:#18352e00;backdrop-filter:blur(0)}}
+@media(prefers-reduced-motion:reduce){.account-dialog[open],.account-dialog[open]::backdrop,.account-dialog[open][data-closing],.account-dialog[open][data-closing]::backdrop{animation:none!important}}
