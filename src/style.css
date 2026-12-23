@@ -883,3 +883,6 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .bill-summary-section dd{margin:0;font-size:13px;font-weight:650;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .bill-summary-section p{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:600px){.topbar>.toolbar{display:none}.topbar{min-height:0;gap:0;padding-block:10px}.bill-summary-section dl{grid-template-columns:minmax(0,1fr)}}
+
+/* Dashboard has two header shortcuts on tablets; other pages keep their existing controls. */
+@media(min-width:601px) and (max-width:900px){.dashboard-topbar>.toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}

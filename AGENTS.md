@@ -210,7 +210,7 @@ Hide the following header shortcuts on mobile phone screens:
 
 Their functionality must remain accessible through the relevant pages.
 
-Keep these header shortcuts available on tablet and desktop layouts.
+On tablet and desktop, retain Upload PDF and Add bill. Remove the Edit cycle shortcut on the Dashboard only; preserve it on other pages. Annual cycle configuration remains available under Tariff Rules.
 
 ### Desktop requirements
 
@@ -493,6 +493,12 @@ Maintain the existing dashboard features, including:
 - Bill reconciliation alerts.
 
 Keep totals consistent with the selected annual cycle.
+
+### Energy flow chart
+
+- Use a minimum Y-axis ceiling of 500 kWh with 100 kWh intervals (0–500 kWh by default).
+- Automatically extend the ceiling to the next 100 kWh increment when a recorded import or export exceeds 500 kWh, up to 1,000 kWh. For unusually large readings, use a coarser interval to maintain legible ticks without clipping bars.
+- Preserve actual readings, chart colours and animations.
 
 ### Monthly electricity consumption popup
 
