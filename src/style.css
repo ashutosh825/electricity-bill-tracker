@@ -886,3 +886,9 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 
 /* Dashboard has two header shortcuts on tablets; other pages keep their existing controls. */
 @media(min-width:601px) and (max-width:900px){.dashboard-topbar>.toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Center contents inside the desktop sidebar profile box and match the utility card radius. */
+@media(min-width:901px){
+ .storage .profile.profile-button{position:relative;border-top:0;border-radius:11px;margin-top:9px;padding:10px}
+ .storage .profile.profile-button::before{content:"";position:absolute;left:0;right:0;top:-9px;border-top:1px solid var(--border);pointer-events:none}
+}
