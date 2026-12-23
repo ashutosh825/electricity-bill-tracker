@@ -2,6 +2,7 @@
 // from individual user ledgers. Add a new entry whenever releasing a feature.
 // Dates are ISO calendar dates; entries with the same date retain file order.
 export const officialUpdates = [
+  {"id":"consumption-month-links","date":"2026-12-23","title":"Quick navigation from consumption breakdown","category":"Website","notes":"The monthly electricity consumption popup now displays month names without the year. Select a recorded month to open its individual dashboard after the popup closes. Provisional markers and the annual cycle header remain visible."},
   {"id":"today-provisional-date","date":"2026-12-23","title":"Current reading date defaults to today","category":"Website","notes":"When updating the current month’s provisional readings, the date defaults to today in India. Previously entered readings remain populated and the date can still be edited before saving."},
   {"id":"desktop-monthly-bill-table-clipping","date":"2026-12-23","title":"Improved desktop Monthly Bills table fit","category":"Website","notes":"A desktop-only table layout fix reduces unnecessary width and cell padding so the rightmost bill actions remain visible. Mobile and tablet scrolling is unchanged."},
   {"id":"animated-popup-transitions","date":"2026-12-22","title":"Smooth popup transitions","category":"Website","notes":"Dialogs now gently fade and scale in and out, with a matching background fade and blur. Close buttons, keyboard dismissal and successful saves use the same transition. Reduced-motion preferences are respected."},
