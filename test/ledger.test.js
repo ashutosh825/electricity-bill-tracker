@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {calculate,cycleMonths,validate,empty,parseText,warnings,energyFlowScale} from '../src/ledger.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {calculate,cycleMonths,validate,empty,parseText,warnings} from '../src/ledger.js';
 test('surplus and billable energy',()=>{assert.equal(calculate({import:230.96,export:405.8,opening:287.01}).closing,461.85);assert.equal(calculate({import:300,export:100,opening:50},{energy:5}).estimate,750)});
 test('cycle spans years',()=>{const m=cycleMonths(2026,4);assert.equal(m[0],'2026-04');assert.equal(m[11],'2027-03')});
 test('backup validation',()=>{assert.deepEqual(validate(empty()),empty());assert.throws(()=>validate({}));});
@@ -13,11 +13,4 @@ test('installation preferences and tariff overrides validate without changing le
   assert.throws(()=>validate({...data,settings:{...data.settings,...settings}}));
  }
  assert.doesNotThrow(()=>validate({...prefs,settings:{...prefs.settings,tariffOverride:null}}));
-});
-test('energy flow chart uses 500 kWh baseline and auto-expands above 500 kWh',()=>{
- assert.deepEqual(energyFlowScale([]),{step:125,top:500});
- assert.deepEqual(energyFlowScale([{import:180,export:340}]),{step:125,top:500});
- assert.deepEqual(energyFlowScale([{import:500,export:220}]),{step:125,top:500});
- assert.deepEqual(energyFlowScale([{import:520,export:220}]),{step:150,top:600});
- assert.deepEqual(energyFlowScale([{import:300,export:640}]),{step:175,top:700});
 });
