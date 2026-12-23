@@ -1,0 +1,27 @@
+/* Fix desktop horizontal clipping on the Monthly bills table */
+@media (min-width: 1024px) {
+  section.panel.monthly-records .records-scroll .records-table {
+    min-width: 860px;
+    width: 100%;
+  }
+
+  section.panel.monthly-records .records-scroll .records-table th,
+  section.panel.monthly-records .records-scroll .records-table td {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+
+  section.panel.monthly-records .records-scroll .records-table th.records-month-head,
+  section.panel.monthly-records .records-scroll .records-table tbody td:first-child {
+    padding-left: 14px;
+  }
+
+  section.panel.monthly-records .records-scroll .records-table thead tr.records-groups th:last-child,
+  section.panel.monthly-records .records-scroll .records-table tbody td:last-child {
+    padding-right: 14px;
+  }
+
+  section.panel.monthly-records .records-scroll .records-table thead tr.records-columns th.records-amount {
+    padding-right: 7px;
+  }
+}
