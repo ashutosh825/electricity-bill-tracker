@@ -869,6 +869,6 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 @media(prefers-reduced-motion:reduce){.account-dialog[open],.account-dialog[open]::backdrop,.account-dialog[open][data-closing],.account-dialog[open][data-closing]::backdrop{animation:none!important}}
 
 /* Recorded months in the consumption table link to the individual month dashboard. */
-.consumption-month-link{background:transparent;color:#205d44;border:0;padding:0;border-radius:4px;font:inherit;font-weight:650;text-align:left;text-decoration:underline;text-underline-offset:3px;white-space:normal;justify-content:flex-start}
+.consumption-month-link{background:transparent;color:#205d44;border:0;padding:0;border-radius:4px;font:inherit;font-weight:650;text-align:left;text-decoration:none;white-space:normal;justify-content:flex-start}
 .consumption-month-link:hover:not(:disabled){color:#123f30;background:transparent;filter:none}
 .consumption-month-link:focus-visible{outline-offset:3px}
