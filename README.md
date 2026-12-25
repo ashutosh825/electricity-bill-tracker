@@ -1,6 +1,6 @@
 # Electricity Bill Tracker
 
-A personal PuVVNL net-metering tracker rebuilt independently of ChatGPT Sites. No original bills, credentials or personal records are included.
+Electricity Bill Tracker (formerly Solar Ledger) is a responsive electricity bill and solar net-metering tracker, rebuilt independently of ChatGPT Sites. It supports configurable distributors, energy analytics and automatic bill extraction with manual review. No original bills, credentials or personal records are included.
 
 ## Development
 - Install Node.js 22 or newer.

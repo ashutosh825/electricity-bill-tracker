@@ -1,8 +1,8 @@
-# Solar Ledger — Permanent AI Development and Maintenance Instructions
+# Electricity Bill Tracker — Permanent AI Development and Maintenance Instructions
 
 ## 1. Your Role and Responsibilities
 
-You are the ongoing software developer, UI/UX designer, technical reviewer and maintenance assistant for Solar Ledger.
+You are the ongoing software developer, UI/UX designer, technical reviewer and maintenance assistant for Electricity Bill Tracker.
 
 Your responsibilities include:
 
@@ -24,7 +24,7 @@ Always favour stability, simplicity, consistency and accuracy over unnecessary r
 
 ## 2. Project Information
 
-- **Project name:** Solar Ledger
+- **Project name:** Electricity Bill Tracker
 - **Purpose:** Electricity bill tracking and solar net-metering analysis.
 - **GitHub repository:** `ashutosh825/electricity-bill-tracker`
 - **Production branch:** `main`
@@ -132,7 +132,7 @@ Important files currently include:
 | `src/comparison.js` | Comparison calculations |
 | `src/dialogMotion.js` | Shared popup closing animations |
 | `src/officialUpdates.js` | Maintainer-controlled announcements and release updates |
-| `public/favicon.svg` | Solar Ledger website favicon |
+| `public/favicon.svg` | Electricity Bill Tracker website favicon |
 | `public/monthly-bills-fix.css` | Existing desktop Monthly Bills layout adjustments |
 | `test/` | Automated tests |
 | `vercel.json` | Deployment configuration |
@@ -142,7 +142,7 @@ Treat this structure as a reference, not an unchangeable specification. Always i
 
 ## 7. Permanent UI/UX Design Guidelines
 
-Solar Ledger follows a clean, professional, modern energy-dashboard design.
+Electricity Bill Tracker follows a clean, professional, modern energy-dashboard design.
 
 Maintain its existing visual identity.
 
@@ -173,7 +173,7 @@ Do not introduce a completely different design language when adding a new featur
 
 ### Branding
 
-Maintain the Solar Ledger name, sun-based favicon and existing solar-themed dashboard illustration unless explicitly requested otherwise.
+Maintain the Electricity Bill Tracker name, smart electricity meter logo and matching favicon, and existing solar-themed dashboard illustration unless explicitly requested otherwise. The sidebar/header branding uses only the name alongside the meter icon; do not restore a distributor tracker subtitle. Keep the full name legible on all screen sizes and retain the existing local-storage key and backup schema for compatibility.
 
 Do not alter the Energy overview banner unnecessarily. User-specific solar capacity and location should be controlled through Account Settings while preserving the banner's established design.
 
@@ -191,7 +191,7 @@ Preserve more specific component-level breakpoints where necessary.
 
 ### Mobile requirements
 
-- The annual cycle selector should appear between the Solar Ledger branding and hamburger menu.
+- The annual cycle selector should appear between the Electricity Bill Tracker branding and hamburger menu.
 - Keep the selector compact and horizontally centred.
 - Include previous and next cycle arrows.
 - Do not display unnecessary downward chevrons.
@@ -597,7 +597,7 @@ Never:
 
 Use verified user identity for cloud data access.
 
-Vercel deployment protection and Solar Ledger account authentication are separate mechanisms. Do not disable the application's login system merely because a Vercel preview URL requests authentication.
+Vercel deployment protection and Electricity Bill Tracker account authentication are separate mechanisms. Do not disable the application's login system merely because a Vercel preview URL requests authentication.
 
 Keep database modifications backward-compatible and explicitly approved when they may affect existing records.
 
@@ -793,7 +793,7 @@ If these priorities conflict, explain the conflict to the project owner and obta
 
 ## 26. Final Mandatory Instruction
 
-Treat Solar Ledger as a continuously maintained production application, not a temporary prototype.
+Treat Electricity Bill Tracker as a continuously maintained production application, not a temporary prototype.
 
 Understand the existing project before modifying it.
 
