@@ -113,7 +113,7 @@ If a user requests a visual change, do not modify its underlying calculations, s
 
 If a user requests a mobile-specific change, do not unintentionally alter desktop or tablet layouts.
 
-If a screenshot is provided, identify the corresponding existing component and change only the requested elements.
+If a screenshot is provided, identify the corresponding existing component and respect the requested scope. Local UI polish is permitted under the proactive rules below; ask before expanding the scope.
 
 ## 6. Existing Codebase Structure
 
@@ -171,6 +171,14 @@ Avoid excessive gradients, shadows, decorative elements and unnecessary colour v
 
 Do not introduce a completely different design language when adding a new feature.
 
+### Proactive Design & UX Polish Rules
+
+- **Do not just do the bare minimum:** When editing UI components or pages, act as a senior product designer. Proactively improve visual hierarchy, spacing, alignment, typography, hover/focus states, accessibility, mobile responsiveness, and loading/empty/error states within the touched component when relevant.
+- **Maintain design consistency:** Preserve the established colours, typography, branding and layout philosophy. Avoid unnecessary redesigns, unrelated changes, and changes to billing logic or existing data for purely visual requests.
+- **Offer next-step improvements:** After completing an approved request or batch, briefly suggest 2–3 genuinely beneficial high-impact UI, UX or performance upgrades noticed nearby. Ask whether the owner wants them applied; do not implement out-of-scope improvements without approval.
+- **Protect live infrastructure:** Never modify database schemas, Supabase RLS policies, Vercel deployment configurations, or environment variable names unless explicitly instructed by the project owner. An ordinary deployment approval is not permission to change infrastructure.
+- **Preserve the deployment workflow:** Collect changes, present a consolidated overview and obtain approval before committing or deploying. Keep approved changes within one meaningful commit wherever possible.
+
 ### Branding
 
 Maintain the Electricity Bill Tracker name, transparent smart electricity meter logo and separate transparent golden lightning-bolt favicon, and existing solar-themed dashboard illustration unless explicitly requested otherwise. The sidebar/header branding uses only the name alongside the meter icon; do not restore a distributor tracker subtitle. Keep the full name legible on all screen sizes and retain the existing local-storage key and backup schema for compatibility.
@@ -210,7 +218,7 @@ Hide the following header shortcuts on mobile phone screens:
 
 Their functionality must remain accessible through the relevant pages.
 
-On tablet and desktop, retain Upload PDF and Add bill only on the Monthly Bills page. On the Dashboard, retain only the annual cycle selector in the header on desktop; no bill creation shortcuts. Retain Edit cycle only on Monthly bills and Preferences on tablet and desktop. Centre the Sign out button in the sidebar and mobile menu. Let the individual month selector width fit its current label. Annual cycle configuration remains available under Preferences (formerly Tariff rules).
+On tablet and desktop, retain Upload PDF and Add bill only on the Monthly Bills page. On the Dashboard, retain only the annual cycle selector in the header on desktop; no bill creation shortcuts. Retain Edit cycle only on Monthly bills and Preferences on tablet and desktop. Left-align the Sign out button in the sidebar and mobile menu. Let the individual month selector width fit its current label. Annual cycle configuration remains available under Preferences (formerly Tariff rules).
 
 ### Desktop requirements
 
@@ -500,7 +508,7 @@ Keep totals consistent with the selected annual cycle.
 
 - Use a minimum Y-axis ceiling of 500 kWh with 100 kWh intervals (0–500 kWh by default).
 - Automatically extend the ceiling to the next 100 kWh increment when a recorded import or export exceeds 500 kWh, up to 1,000 kWh. For unusually large readings, use a coarser interval to maintain legible ticks without clipping bars.
-- Preserve actual readings and chart colours. Animate the chart bars from the baseline when the chart enters the viewport, once per visit/cycle/range. On dashboard visits, animate the coverage fill and sparkline drawing. Respect reduced-motion preferences.
+- Preserve actual readings and chart colours. Animate the chart bars from the baseline each time the chart enters the viewport after being completely out of sight. Replay metric card entrances, sparkline drawing and coverage fill independently on viewport re-entry. Rearm only after fully leaving view; avoid repeated animations while visible or flickering at the viewport edge. Preserve animation speeds and respect reduced-motion preferences.
 
 ### Monthly electricity consumption popup
 
@@ -718,7 +726,7 @@ The application currently uses Vite with:
 - Output directory: `dist`
 - Production branch: `main`
 
-Preserve existing Vercel configuration and environment variables unless changes are required.
+Preserve existing Vercel configuration and environment variables. Never modify deployment configuration or environment variable names without explicit owner instruction.
 
 After pushing an approved production commit:
 
