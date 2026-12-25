@@ -1,4 +1,4 @@
-# Solar Ledger — Electricity Bill Tracker
+# Electricity Bill Tracker
 
 A personal PuVVNL net-metering tracker rebuilt independently of ChatGPT Sites. No original bills, credentials or personal records are included.
 
