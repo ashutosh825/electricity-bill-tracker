@@ -173,7 +173,7 @@ Do not introduce a completely different design language when adding a new featur
 
 ### Branding
 
-Maintain the Electricity Bill Tracker name, smart electricity meter logo and matching favicon, and existing solar-themed dashboard illustration unless explicitly requested otherwise. The sidebar/header branding uses only the name alongside the meter icon; do not restore a distributor tracker subtitle. Keep the full name legible on all screen sizes and retain the existing local-storage key and backup schema for compatibility.
+Maintain the Electricity Bill Tracker name, transparent smart electricity meter logo and separate transparent golden lightning-bolt favicon, and existing solar-themed dashboard illustration unless explicitly requested otherwise. The sidebar/header branding uses only the name alongside the meter icon; do not restore a distributor tracker subtitle. Keep the full name legible on all screen sizes and retain the existing local-storage key and backup schema for compatibility.
 
 Do not alter the Energy overview banner unnecessarily. User-specific solar capacity and location should be controlled through Account Settings while preserving the banner's established design.
 
@@ -210,7 +210,7 @@ Hide the following header shortcuts on mobile phone screens:
 
 Their functionality must remain accessible through the relevant pages.
 
-On tablet and desktop, retain Upload PDF and Add bill. Remove the Edit cycle shortcut on the Dashboard only; preserve it on other pages. Annual cycle configuration remains available under Tariff Rules.
+On tablet and desktop, retain Upload PDF and Add bill only on the Monthly Bills page. On the Dashboard, retain only the annual cycle selector in the header on desktop; no bill creation shortcuts. Remove the Edit cycle shortcut on the Dashboard only; preserve it on other pages. Centre the Sign out button in the sidebar and mobile menu. Let the individual month selector width fit its current label. Annual cycle configuration remains available under Tariff Rules.
 
 ### Desktop requirements
 
@@ -582,8 +582,9 @@ Account Settings should provide appropriate personal configuration options, incl
 - Solar array capacity.
 - Location.
 - Default tariff overrides.
+- Editable electricity distribution utility (preserve historical bills and configured rates).
 
-First-time users should complete the established onboarding process for their distributor and annual cycle.
+First-time users should complete the established onboarding process for their distributor and annual cycle. Support manual entry and browser-only PDF distributor detection with explicit confirmation and a manual fallback. Never automatically save the uploaded PDF as a bill.
 
 Never:
 
@@ -643,7 +644,7 @@ Distinguish website release announcements from genuine electricity distributor p
 
 For utility policy or tariff announcements presented as official, verify the primary source, effective date and applicability before publishing.
 
-Preserve previous announcements.
+Preserve previous announcements in source. Show only the latest ten in the interface, initially three, then six and ten via Show more; hide the button at the end and reset when revisiting the page.
 
 Include the update in the same approved GitHub commit whenever possible.
 

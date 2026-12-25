@@ -111,3 +111,46 @@ export function parseBillPages(pages){
  const legacy=pages.some(p=>{const text=rows(p).map(r=>r.text).join('\n');return /Meter Make\s*&\s*Number/i.test(text)&&/Net\s+Current\s+Bill/i.test(text)});
  return legacy?parseLegacyBillPages(pages):parseModernBillPages(pages);
 }
+
+// Identify an issuer from the header of a text-based electricity bill. Avoid
+// scanning payment instructions or other utilities mentioned deep in a bill.
+const distributorAliases=[
+ ['PuVVNL',/\bpuvvnl\b|\bpurvanchal\s+vidyut\s+vitran\s+nigam\b/i],
+ ['MVVNL',/\bmvvnl\b|\bmadhyanchal\s+vidyut\s+vitran\s+nigam\b/i],
+ ['PVVNL',/\bpvvnl\b|\bpaschimanchal\s+vidyut\s+vitran\s+nigam\b/i],
+ ['DVVNL',/\bdvvnl\b|\bdakshinanchal\s+vidyut\s+vitran\s+nigam\b/i],
+ ['KESCO',/\bkesco\b|\bkanpur\s+electricity\s+supply\s+company\b/i],
+ ['MSEDCL',/\bmsedcl\b|\bmahadiscom\b|\bmaharashtra\s+state\s+electricity\s+distribution\s+company\b/i],
+ ['MPPKVVCL',/\bmppkvvcl\b|\bmadhya\s+pradesh\s+paschim\s+kshetra\s+vidyut\s+vitaran\b/i],
+ ['MPMKVVCL',/\bmpmkvvcl\b|\bmadhya\s+pradesh\s+madhya\s+kshetra\s+vidyut\s+vitaran\b/i],
+ ['BSES Rajdhani',/\bbrpl\b|\bbses\s+rajdhani\b/i],
+ ['BSES Yamuna',/\bbypl\b|\bbses\s+yamuna\b/i],
+ ['Tata Power DDL',/\btpddl\b|\btata\s+power\s+delhi\s+distribution\b/i],
+ ['BESCOM',/\bbescom\b|\bbangalore\s+electricity\s+supply\s+company\b/i],
+ ['TANGEDCO',/\btangedco\b|\btamil\s+nadu\s+generation\s+and\s+distribution\b/i],
+ ['KSEB',/\bkseb\b|\bkerala\s+state\s+electricity\s+board\b/i],
+ ['WBSEDCL',/\bwbsedcl\b|\bwest\s+bengal\s+state\s+electricity\s+distribution\b/i],
+ ['PSPCL',/\bpspcl\b|\bpunjab\s+state\s+power\s+corporation\b/i],
+ ['DHBVN',/\bdhbvn\b|\bdakshin\s+haryana\s+bijli\s+vitran\s+nigam\b/i],
+ ['UHBVN',/\buhbvn\b|\buttar\s+haryana\s+bijli\s+vitran\s+nigam\b/i],
+ ['JVVNL',/\bjvvnl\b|\bjaipur\s+vidyut\s+vitran\s+nigam\b/i],
+ ['AVVNL',/\bavvnl\b|\bajmer\s+vidyut\s+vitran\s+nigam\b/i],
+ ['JDVVNL',/\bjdvvnl\b|\bjodhpur\s+vidyut\s+vitran\s+nigam\b/i]
+];
+const normalizedIssuer=s=>s.replace(/[.·_-]/g,' ').replace(/\s+/g,' ').trim();
+const issuerMatches=s=>distributorAliases.filter(([,pattern])=>pattern.test(normalizedIssuer(s))).map(([name])=>name);
+export function detectDistributor(pages){
+ const headers=pages.slice(0,2).flatMap(page=>rows(page).filter(row=>row.y<=page.height*.4).slice(0,24).map(row=>row.text));
+ const explicit=headers.map(line=>line.match(/^(?:electricity\s+distributor|distribution\s+(?:utility|licensee|company)|distributor|discom)\s*[:：]\s*(.{2,120})$/i)?.[1]?.trim()).filter(Boolean);
+ if(explicit.length){
+  const names=[...new Set(explicit.map(value=>{
+   const matches=issuerMatches(value);
+   if(matches.length===1)return matches[0];
+   if(matches.length>1)return null;
+   return /^[\p{L}][\p{L}\s&.()'-]{1,119}$/u.test(value)&&!/^not\s+available$|^unknown$|^none$|^n\/a$/i.test(value)?value:null;
+  }).filter(Boolean))];
+  return names.length===1?names[0]:null;
+ }
+ const matches=issuerMatches(headers.join(' '));
+ return matches.length===1?matches[0]:null;
+}

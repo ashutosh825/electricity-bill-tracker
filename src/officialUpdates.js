@@ -2,6 +2,7 @@
 // from individual user ledgers. Add a new entry whenever releasing a feature.
 // Dates are ISO calendar dates; entries with the same date retain file order.
 export const officialUpdates = [
+  {"id":"compact-navigation-and-distributor-setup","date":"2026-12-25","title":"Cleaner navigation and flexible electricity distributor settings","category":"Website","notes":"The browser favicon is now a transparent lightning bolt, the meter logo has a transparent background, and the month selector fits the selected month. Bill creation and PDF upload are available only in Monthly bills. Sign out is centred and Official updates displays the latest 10 entries in stages of 3, 6 and 10. Users can change their distribution utility in Account settings or identify it from a PDF during initial setup, with manual confirmation."},
   {"id":"electricity-bill-tracker-branding","date":"2026-12-25","title":"Introducing Electricity Bill Tracker","category":"Website","notes":"Solar Ledger has been renamed to Electricity Bill Tracker. A smart electricity meter logo and matching browser favicon replace the previous sun branding, and the distributor tracker subtitle has been removed from the main header. Existing accounts, readings, settings and website address are unchanged."},
   {"id":"dashboard-shortcuts-energy-flow-scale","date":"2026-12-23","title":"Cleaner dashboard header and clearer energy flow scale","category":"Website","notes":"The Dashboard no longer displays the Edit cycle shortcut; annual cycle settings remain available in Tariff rules. The Energy flow chart starts with a 500 kWh ceiling and 100 kWh intervals, expands automatically above that ceiling, and uses wider intervals for unusually high readings."},
   {"id":"read-only-bill-summary-phone-header","date":"2026-12-23","title":"Simplified navigation and read-only bill summaries","category":"Website","notes":"The header now shows only the active page name. Dashboard bill detail buttons open an animated, read-only summary without leaving the page. Phone screens hide the Edit cycle, Upload PDF and Add bill header shortcuts; tablet and desktop retain them. Bill entry and cycle settings remain available on their respective pages."},
@@ -72,3 +73,7 @@ export const officialUpdates = [
     notes: 'Email and password authentication is available alongside the original email-link option. A Continue with Google option has also been added; availability depends on the configured Google OAuth provider.'
   }
 ];
+
+// Keep the complete historical feed in source; only the latest ten are visible.
+export function recentOfficialUpdates(updates){return [...updates].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10)}
+export function nextOfficialUpdateLimit(limit){return limit<6?6:10}
