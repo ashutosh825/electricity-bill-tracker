@@ -10,8 +10,10 @@ test('only newest ten updates are displayed, preserving tie order and source',()
  assert.equal(items.length,13);
  assert.deepEqual(recentOfficialUpdates(items.slice(0,2)).map(x=>x.id),[1,0]);
 });
-test('updates expand from three to six to ten and stop',()=>{
+test('updates expand from three to six to ten and collapse',()=>{
  assert.equal(nextOfficialUpdateLimit(3),6);
  assert.equal(nextOfficialUpdateLimit(6),10);
- assert.equal(nextOfficialUpdateLimit(10),10);
+ assert.equal(nextOfficialUpdateLimit(10),3);
+ assert.equal(nextOfficialUpdateLimit(3,5),5);
+ assert.equal(nextOfficialUpdateLimit(5,5),3);
 });

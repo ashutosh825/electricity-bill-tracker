@@ -137,6 +137,7 @@ const distributorAliases=[
  ['AVVNL',/\bavvnl\b|\bajmer\s+vidyut\s+vitran\s+nigam\b/i],
  ['JDVVNL',/\bjdvvnl\b|\bjodhpur\s+vidyut\s+vitran\s+nigam\b/i]
 ];
+export const distributorNames=Object.freeze(distributorAliases.map(([name])=>name));
 const normalizedIssuer=s=>s.replace(/[.·_-]/g,' ').replace(/\s+/g,' ').trim();
 const issuerMatches=s=>distributorAliases.filter(([,pattern])=>pattern.test(normalizedIssuer(s))).map(([name])=>name);
 export function detectDistributor(pages){

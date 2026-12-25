@@ -928,3 +928,33 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .setup-detection-note{font-size:12px;line-height:1.4;margin:8px 0}
 .setup-confirm-distributor{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px}
 .setup-confirm-distributor input{width:18px;height:18px;min-height:0;flex-shrink:0;accent-color:var(--green)}
+
+/* Compact distributor selection and password actions. */
+.distributor-picker{min-width:0}
+.distributor-picker select{max-width:100%;min-height:40px}
+.distributor-picker label:last-child{margin-bottom:12px}
+.account-section form:has(input[autocomplete="new-password"])>button+button{margin-left:8px}
+
+/* Independent, measured two-line previews; no hover underline. */
+.update-description{position:relative;min-width:0}
+.update-description-measure{position:absolute;inset:0 0 auto;visibility:hidden;pointer-events:none}
+.official-body .update-text-toggle{display:inline;padding:0;border:0;border-radius:0;background:none;color:var(--green);font:inherit;font-weight:650;line-height:inherit;white-space:nowrap;text-decoration:none;vertical-align:baseline;filter:none}
+.official-body .update-text-toggle[hidden]{display:none}
+.official-body button.update-text-toggle:hover:not(:disabled){color:#39785c;text-decoration:none;filter:none}
+.official-body button.update-text-toggle:active:not(:disabled){transform:none}
+.official-more button:hover{text-decoration:none}
+
+/* Dashboard motion starts on visits or on chart entry, not while offscreen. */
+.energy-motion .energy-bar{animation:none;transform:scaleY(0)}
+.energy-motion.energy-visible .energy-bar{transform:scaleY(1);animation:bar-in 780ms var(--motion-ease) backwards}
+.spark{animation:spark-reveal 900ms var(--motion-ease) backwards}
+.cards article:nth-child(2) .spark{animation-delay:45ms}
+.cards article:nth-child(3) .spark{animation-delay:90ms}
+.cards article:nth-child(4) .spark{animation-delay:135ms}
+.consumption-progress i{transform-origin:left center;animation:coverage-fill 850ms var(--motion-ease) backwards}
+@keyframes spark-reveal{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes coverage-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){
+ .energy-motion .energy-bar,.energy-motion.energy-visible .energy-bar{transform:none;animation:none}
+ .spark,.consumption-progress i{animation:none}
+}

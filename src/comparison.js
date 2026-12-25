@@ -32,11 +32,13 @@ export const metrics=[
  {key:'fppa',label:'FPPA adjustment',unit:'₹',group:'extra'},
  {key:'payable',label:'Reported total payable',unit:'₹',group:'extra',detail:'May include arrears and rounding'}
 ];
+export function comparisonBills(bills,cycle){
+ const months=new Set(cycle);
+ return bills.filter(b=>!b.provisional&&months.has(b.month)).sort((a,b)=>a.month.localeCompare(b.month));
+}
 export function choosePair(bills,cycle){
- const keys=[...new Set(bills.map(b=>b.month))].sort();
- const inCycle=keys.filter(m=>cycle.includes(m));
- const preferred=inCycle.length>=2?inCycle:keys;
- return [preferred.at(-2)||preferred.at(-1)||'',preferred.at(-1)||''];
+ const keys=[...new Set(comparisonBills(bills,cycle).map(b=>b.month))];
+ return [keys.at(-2)||keys.at(-1)||'',keys.at(-1)||''];
 }
 export function chartDomain(values){
  const finite=values.filter(v=>v!==null&&Number.isFinite(v));

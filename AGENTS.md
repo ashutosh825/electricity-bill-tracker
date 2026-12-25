@@ -210,7 +210,7 @@ Hide the following header shortcuts on mobile phone screens:
 
 Their functionality must remain accessible through the relevant pages.
 
-On tablet and desktop, retain Upload PDF and Add bill only on the Monthly Bills page. On the Dashboard, retain only the annual cycle selector in the header on desktop; no bill creation shortcuts. Remove the Edit cycle shortcut on the Dashboard only; preserve it on other pages. Centre the Sign out button in the sidebar and mobile menu. Let the individual month selector width fit its current label. Annual cycle configuration remains available under Tariff Rules.
+On tablet and desktop, retain Upload PDF and Add bill only on the Monthly Bills page. On the Dashboard, retain only the annual cycle selector in the header on desktop; no bill creation shortcuts. Retain Edit cycle only on Monthly bills and Preferences on tablet and desktop. Centre the Sign out button in the sidebar and mobile menu. Let the individual month selector width fit its current label. Annual cycle configuration remains available under Preferences (formerly Tariff rules).
 
 ### Desktop requirements
 
@@ -220,7 +220,7 @@ On tablet and desktop, retain Upload PDF and Add bill only on the Monthly Bills 
 - Ensure that Monthly Bills table actions are not clipped.
 - Retain the full desktop functionality.
 
-The page header should display the current page name rather than a redundant Workspace breadcrumb.
+The page header should display the current page name rather than a redundant Workspace breadcrumb. Remove the redundant brand/cycle eyebrow above non-dashboard page headings. Navigation tab clicks reset vertical scroll to the top; closing or saving a bill editing dialog on Monthly bills restores the original page and table scroll and focus.
 
 ## 9. Popup and Dialog Guidelines
 
@@ -471,6 +471,8 @@ Switching cycles must correctly update:
 - Settlement scenarios.
 - Charts and relevant comparisons.
 
+Bill comparison choices, presets and trend charts include only final saved bills within the selected cycle; do not fall back to other cycles.
+
 Do not delete historical records when changing annual cycle settings.
 
 Do not assume a user-selected cycle changes the electricity distributor's actual settlement policy.
@@ -498,7 +500,7 @@ Keep totals consistent with the selected annual cycle.
 
 - Use a minimum Y-axis ceiling of 500 kWh with 100 kWh intervals (0–500 kWh by default).
 - Automatically extend the ceiling to the next 100 kWh increment when a recorded import or export exceeds 500 kWh, up to 1,000 kWh. For unusually large readings, use a coarser interval to maintain legible ticks without clipping bars.
-- Preserve actual readings, chart colours and animations.
+- Preserve actual readings and chart colours. Animate the chart bars from the baseline when the chart enters the viewport, once per visit/cycle/range. On dashboard visits, animate the coverage fill and sparkline drawing. Respect reduced-motion preferences.
 
 ### Monthly electricity consumption popup
 
@@ -584,7 +586,7 @@ Account Settings should provide appropriate personal configuration options, incl
 - Default tariff overrides.
 - Editable electricity distribution utility (preserve historical bills and configured rates).
 
-First-time users should complete the established onboarding process for their distributor and annual cycle. Support manual entry and browser-only PDF distributor detection with explicit confirmation and a manual fallback. Never automatically save the uploaded PDF as a bill.
+First-time users should complete the established onboarding process for their distributor and annual cycle. Use a shared distributor dropdown in Account Settings, Preferences and onboarding, with Other last and an input for unlisted utilities. Keep saved custom names editable. Collapse password fields until Change Password is clicked; cancel or success collapses them. Support manual entry and browser-only PDF distributor detection with explicit confirmation and a manual fallback. Never automatically save the uploaded PDF as a bill.
 
 Never:
 
@@ -644,7 +646,7 @@ Distinguish website release announcements from genuine electricity distributor p
 
 For utility policy or tariff announcements presented as official, verify the primary source, effective date and applicability before publishing.
 
-Preserve previous announcements in source. Show only the latest ten in the interface, initially three, then six and ten via Show more; hide the button at the end and reset when revisiting the page.
+Preserve previous announcements in source. Show only the latest ten in the interface, initially three, then six and ten via Show more; replace Show more with Show less at the end (returning to three). Reset when revisiting the page. Clamp each description to two lines, with an inline more/Show less control only when needed; no hover underline.
 
 Include the update in the same approved GitHub commit whenever possible.
 
