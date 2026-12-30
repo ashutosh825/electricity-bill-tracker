@@ -1,9 +1,10 @@
+import {motionDisabled} from './motion.js';
 // Keep native dialog modality until the exit animation and backdrop finish.
 const pendingClosures=new WeakMap();
 export function closeDialog(dialog){
  if(!dialog?.open)return Promise.resolve();
  if(pendingClosures.has(dialog))return pendingClosures.get(dialog);
- if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){dialog.close();return Promise.resolve()}
+ if(motionDisabled()){dialog.close();return Promise.resolve()}
  const previousInert=dialog.inert;
  dialog.dataset.closing='';
  dialog.inert=true;

@@ -1,0 +1,53 @@
+.panel.tariff-card,.tariff-card .account-section{display:grid;gap:14px;min-width:0}
+.panel.tariff-card>h2,.panel.tariff-card>p,.tariff-card .account-section label{margin:0}
+.tariff-card .account-section{padding:0;border:0}
+.tariff-card .account-tariff-fields{gap:14px}
+.tariff-card .tariff-override-toggle input{margin:0;accent-color:var(--green)}
+.motion-setting label,.login-pending{display:flex;align-items:center;gap:9px}
+.motion-setting label{margin:12px 0 5px;cursor:pointer}
+.motion-setting label input{margin:0;width:18px;min-height:18px;height:18px;accent-color:var(--green)}
+.motion-setting p{margin:8px 0 0}
+.login-pending i{width:16px;height:16px;border:2px solid #ffffff66;border-top-color:white;border-radius:50%}
+.auth-submit[aria-busy=true]{opacity:1;cursor:progress}
+.flow-wrap{position:relative;min-width:0}
+.flow-hit{cursor:pointer}
+.flow-hit:hover,.flow-hit:focus-visible{fill:#155b4310}
+.flow-hit:focus-visible{stroke:#155b43;stroke-width:1.5;outline:none}
+.flow-tip{pointer-events:none;position:absolute;top:0;width:194px;max-width:100%;padding:10px 12px;background:white;border:1px solid var(--border);box-shadow:0 5px 18px #12362420;border-radius:10px;z-index:3;font-size:12px;font-variant-numeric:tabular-nums}
+.flow-tip strong{display:block;margin-bottom:5px}
+.flow-tip div{display:flex;justify-content:space-between;gap:6px;line-height:1.7}
+.flow-tip b{overflow-wrap:anywhere;text-align:right}
+.loading-shell aside{display:block}
+.skeleton{border-radius:13px;background:#e4ede6;position:relative;overflow:hidden}
+.brand-placeholder{height:48px;margin-bottom:40px}
+.nav-placeholder{height:32px;margin-bottom:12px}
+.hero-placeholder{height:clamp(176px,17vw,245px);margin-bottom:28px}
+.title-placeholder{width:155px;height:20px;margin-bottom:14px}
+.metric-placeholder{height:156px}
+.summary-placeholders{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.summary-placeholders .skeleton{height:208px}
+.chart-placeholder{height:320px}
+.records-filters button{transition:background-color .18s,color .18s,box-shadow .18s,border-color .18s}
+@media(max-width:900px){
+ .loading-shell aside{display:none}
+ .summary-placeholders{grid-template-columns:1fr}
+ .metric-placeholder{height:134px}
+}
+@media(max-width:600px){
+ .loading-shell .workspace>.topbar{display:flex;justify-content:space-between;padding:10px 15px}
+ .tariff-card .account-tariff-actions button{min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .login-pending i{animation:login-spin .78s linear infinite}
+ .skeleton::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent,#ffffff75,transparent);animation:loading-sweep 1.6s ease-in-out infinite}
+ .records-table .rows-out tr,.records-empty.rows-out{animation:filter-out 95ms ease-in both}
+ .records-table .rows-in tr,.records-empty.rows-in{animation:filter-in 205ms var(--motion-ease) backwards}
+}
+@keyframes login-spin{to{transform:rotate(360deg)}}
+@keyframes loading-sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes filter-out{to{opacity:0}}
+@keyframes filter-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after,html[data-motion=off] dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html[data-motion=off] .energy-motion .energy-bar,html[data-motion=off] .consumption-progress i{transform:none}
+html[data-motion=off] .spark{clip-path:none}
+html[data-motion=off] .skeleton::after{display:none}

@@ -22,6 +22,7 @@ export function warnings(b,previous){const w=[];if(energyReading(b.generation)!=
 export const defaultTariff=Object.freeze({slab1:5.5,slab2:6,slab3:6.5,fixed:110});
 export const defaultInstallation=Object.freeze({solarCapacity:3,location:'Mau, Uttar Pradesh'});
 export function validatePreferences(settings){
+ if(settings.animations!==undefined&&typeof settings.animations!=='boolean')throw Error('Invalid animation preference');
  if(settings.solarCapacity!==undefined&&(typeof settings.solarCapacity!=='number'||!Number.isFinite(settings.solarCapacity)||settings.solarCapacity<=0))throw Error('Solar array capacity must be a positive number.');
  if(settings.location!==undefined&&(typeof settings.location!=='string'||!settings.location.trim()||settings.location.length>120))throw Error('Enter a location of 1–120 characters.');
  const tariff=settings.tariffOverride;
