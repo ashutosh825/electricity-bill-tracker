@@ -130,7 +130,8 @@ Important files currently include:
 | `src/solarSavings.js` | Progressive tariff calculations and solar savings |
 | `src/BillComparison.jsx` | Bill comparison interface |
 | `src/comparison.js` | Comparison calculations |
-| `src/dialogMotion.js` | Shared popup closing animations |
+| `src/dialogMotion.js` | Shared two-way click-origin popup opening and closing animations |
+| `src/alertDetails.js` | Reusable reconciliation alert breakdown calculations and explanations |
 | `src/officialUpdates.js` | Maintainer-controlled announcements and release updates |
 | `public/favicon.svg` | Electricity Bill Tracker website favicon |
 | `public/monthly-bills-fix.css` | Existing desktop Monthly Bills layout adjustments |
@@ -228,7 +229,7 @@ On tablet and desktop, retain Upload PDF and Add bill only on the Monthly Bills 
 - Ensure that Monthly Bills table actions are not clipped.
 - Retain the full desktop functionality.
 
-The page header should display the current page name rather than a redundant Workspace breadcrumb. Remove the redundant brand/cycle eyebrow above non-dashboard page headings. Navigation tab clicks reset vertical scroll to the top; closing or saving a bill editing dialog on Monthly bills restores the original page and table scroll and focus.
+The page header should display the current page name rather than a redundant Workspace breadcrumb. Remove the redundant brand/cycle eyebrow above non-dashboard page headings. Navigation tab clicks reset vertical scroll to the top and run subtle staggered section entrances (`page-section-in`) without double-animating viewport-triggered dashboard metric cards, sparklines, coverage fill, energy flow bars, or dialogs. Keep the sliding `#ledger-navigation::before` highlight and respect `data-motion="off"` and `prefers-reduced-motion`. Closing or saving a bill editing dialog on Monthly bills restores the original page and table scroll and focus. During initial authentication verification, show `DashboardSkeleton` without authenticated controls (do not restore an intermediate `"Opening Electricity Bill Tracker..."` text screen).
 
 ## 9. Popup and Dialog Guidelines
 
@@ -242,19 +243,20 @@ Examples include:
 - Viewing bill details.
 - Viewing monthly electricity consumption.
 - Viewing monthly solar savings.
+- Viewing reconciliation alert details (clickable amber rows on Alerts and Month dashboard, plus Bill alerts in Monthly bills, all reusing `src/alertDetails.js`).
 - Changing account settings.
 
 All popups must:
 
 - Use a consistent visual style.
 - Open centrally within the viewport.
+- Emerge from their triggering control/click location and return to it on close via the shared Web Animations API helper in `src/dialogMotion.js` (synchronized backdrop fade/blur, graceful centered fallback when the trigger is removed or offscreen, `preventScroll` focus restoration, and instant open/close when animations are disabled or reduced motion is preferred).
 - Have appropriate responsive maximum widths.
 - Avoid exceeding the visible screen height.
 - Support internal scrolling when necessary.
 - Have a close icon precisely centred inside its button.
 - Support keyboard navigation and Escape dismissal.
 - Maintain correct keyboard focus.
-- Use subtle opening and closing animations.
 - Respect reduced-motion accessibility preferences.
 
 Reuse the existing dialog animation mechanism instead of implementing separate animations for each popup.

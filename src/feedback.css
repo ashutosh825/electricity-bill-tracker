@@ -34,7 +34,7 @@
  .metric-placeholder{height:134px}
 }
 @media(max-width:600px){
- .loading-shell .workspace>.topbar{display:flex;justify-content:space-between;padding:10px 15px}
+ .loading-shell .workspace>.topbar{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:10px 15px}
  .tariff-card .account-tariff-actions button{min-height:44px}
 }
 @media(prefers-reduced-motion:no-preference){

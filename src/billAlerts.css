@@ -5,3 +5,41 @@
 .bill-alerts ul{margin:0;padding:0;list-style:none;line-height:1.5;overflow-wrap:anywhere}
 .bill-alerts li+li{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
 .bill-alerts li .muted{margin-top:4px;font-variant-numeric:tabular-nums}
+
+/* Interactive reconciliation alert rows on Alerts page and Month dashboard. */
+.alerts-list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+button.alert-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left;white-space:normal;font-weight:550;font-size:14px;line-height:1.45;padding:13px 16px;border-radius:10px;background:#fff3df;border:1px solid #eed7ac;color:#6f450b;cursor:pointer;transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,box-shadow var(--motion-fast) ease}
+button.alert-row:hover:not(:disabled){background:#ffe9c4;border-color:#e2c081;filter:none}
+button.alert-row:focus-visible{outline:2px solid #24583c;outline-offset:2px}
+.alert-row-text{min-width:0;overflow-wrap:anywhere}
+.alert-row-text b{font-weight:700;color:#5c3806}
+.alert-row-chevron{flex-shrink:0;color:#9b6a1f;transition:transform var(--motion-fast) var(--motion-ease)}
+button.alert-row:hover .alert-row-chevron{transform:translateX(2px)}
+@media(prefers-reduced-motion:reduce){.alert-row-chevron{transition:none}button.alert-row:hover .alert-row-chevron{transform:none}}
+
+/* Detailed read-only reconciliation alert dialog. */
+.alert-detail-dialog{width:min(490px,calc(100vw - 28px))}
+.alert-detail-dialog .savings-dialog-head{align-items:flex-start}
+.alert-detail-dialog .savings-dialog-head h2{font-size:21px;line-height:1.25}
+.alert-detail-month{font-size:12px;font-weight:750;letter-spacing:1.1px;text-transform:uppercase;color:#8a5a14;margin-bottom:4px}
+.alert-detail-group{border-top:1px solid var(--border);padding:13px 0}
+.alert-detail-group:first-of-type{margin-top:4px}
+.alert-detail-group dl{margin:0;padding:0;border:0;display:grid;gap:8px}
+.alert-detail-group dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin:0;font-size:14px;color:#4f6055}
+.alert-detail-group dt{min-width:0}
+.alert-detail-group dd{margin:0;font-weight:650;color:#23322b;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.alert-detail-group dd.alert-tone-warning{color:#9a5408}
+.alert-detail-group h3{margin:0 0 8px;font-size:13px;font-weight:750;color:#355644}
+.alert-detail-group p{margin:0;font-size:14px;line-height:1.55;color:#2c3d33;overflow-wrap:anywhere}
+.alert-detail-calc{margin:0;padding:12px 14px;border-radius:10px;background:#f4f8f4;border:1px solid #dce6dc;font-size:13px;line-height:1.6;color:#23322b;font-variant-numeric:tabular-nums;white-space:pre-wrap;overflow-wrap:anywhere}
+.alert-detail-calc .alert-formula{color:#496154;font-weight:550;margin-bottom:6px;display:block}
+.alert-detail-calc .alert-substitution{font-weight:650;color:#154734;display:block}
+.alert-detail-footer{display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--border);padding-top:14px;margin-top:4px}
+.alert-detail-inline{margin-top:8px;padding:10px 12px;border-radius:9px;background:#f7faf7;border:1px solid #e1eae1;font-size:12px;line-height:1.5}
+.alert-detail-inline p{margin:4px 0 0;color:#43564b}
+.alert-detail-inline pre{margin:6px 0 0;font-family:inherit;white-space:pre-wrap;font-weight:600;color:#154734;font-variant-numeric:tabular-nums}
+@media(max-width:480px){
+ button.alert-row{padding:12px 13px;gap:10px;font-size:13.5px}
+ .alert-detail-group dl>div{gap:10px;font-size:13.5px}
+ .alert-detail-dialog .savings-dialog-head h2{font-size:19px}
+}

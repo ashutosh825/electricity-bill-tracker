@@ -1,11 +1,12 @@
 import React,{useEffect,useState} from 'react';
 import {motionDisabled} from './motion.js';
 
-export function DashboardSkeleton({signOut}){
+export function DashboardSkeleton({signOut,status}){
+ const label=status||(signOut?'Loading dashboard…':'Checking session…');
  return <main className="shell loading-shell">
   <aside aria-hidden="true"><div className="skeleton brand-placeholder"/>{Array.from({length:6},(_,i)=><div className="skeleton nav-placeholder" key={i}/>)}</aside>
   <div className="workspace">
-   <header className="topbar"><strong role="status">Loading dashboard…</strong><button type="button" className="outline" onClick={signOut}>Sign out</button></header>
+   <header className="topbar"><strong role="status" aria-live="polite">{label}</strong>{signOut&&<button type="button" className="outline" onClick={signOut}>Sign out</button>}</header>
    <div className="content skeleton-content" aria-hidden="true">
     <div className="skeleton hero-placeholder"/>
     <div className="skeleton title-placeholder"/>

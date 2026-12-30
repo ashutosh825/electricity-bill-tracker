@@ -222,8 +222,8 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 .profile-button .profile-copy small{font-size:12px;line-height:1.4;margin-top:2px}
 .profile-button>svg{flex-shrink:0;color:#728477}
 .account-dialog{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 40px);border:1px solid var(--border);border-radius:16px;padding:24px;color:#23322b;background:white;box-shadow:0 24px 70px #183b2630;overflow-y:auto}
-.account-dialog[open]{animation:dialog-enter 220ms cubic-bezier(.2,.8,.2,1) both}
-.account-dialog[open][data-closing]{animation:dialog-exit 180ms cubic-bezier(.4,0,1,1) both}
+.account-dialog[open]:not([data-motion="waapi"]){animation:dialog-enter 320ms cubic-bezier(.22,1,.36,1) both}
+.account-dialog[open][data-closing]:not([data-motion="waapi"]){animation:dialog-exit 250ms cubic-bezier(.4,0,1,1) both}
 .account-dialog::backdrop{background:#18352e65;backdrop-filter:blur(3px)}
 .account-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
 .account-dialog-head h2{font-size:24px;margin:6px 0 0;letter-spacing:-.8px}
@@ -859,9 +859,9 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
 }
 
 /* Shared modal entrance/exit, including the backdrop. */
-.account-dialog{transform-origin:center}
-.account-dialog[open]::backdrop{animation:dialog-backdrop-in 200ms ease-out both}
-.account-dialog[open][data-closing]::backdrop{animation:dialog-backdrop-out 200ms ease-in both}
+.account-dialog{transform-origin:center center}
+.account-dialog[open]::backdrop{animation:dialog-backdrop-in 320ms cubic-bezier(.22,1,.36,1) both}
+.account-dialog[open][data-closing]::backdrop{animation:dialog-backdrop-out 250ms cubic-bezier(.4,0,1,1) both}
 @keyframes dialog-enter{from{opacity:0;transform:translateY(10px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes dialog-exit{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(5px) scale(.975)}}
 @keyframes dialog-backdrop-in{from{background:#18352e00;backdrop-filter:blur(0)}to{background:#18352e65;backdrop-filter:blur(3px)}}
@@ -964,3 +964,18 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
  .spark,.spark.motion-visible{clip-path:none;animation:none}
  .consumption-progress i,.consumption-progress.motion-visible i{transform:none;animation:none}
 }
+
+/* Staggered navigation tab entrance; keep metric cards and dialogs free of double transforms. */
+:root{--motion-enter:cubic-bezier(.22,1,.36,1);--motion-exit:cubic-bezier(.4,0,1,1)}
+.page-motion{animation:none}
+.page-motion>*:not(.cards):not(dialog):not(.month-dashboard),.page-motion>.month-dashboard>*:not(.cards){animation:page-section-in 300ms var(--motion-enter) backwards}
+.page-motion>*:nth-child(2),.page-motion>.month-dashboard>*:nth-child(2){animation-delay:30ms}
+.page-motion>*:nth-child(3),.page-motion>.month-dashboard>*:nth-child(3){animation-delay:60ms}
+.page-motion>*:nth-child(4),.page-motion>.month-dashboard>*:nth-child(4){animation-delay:90ms}
+.page-motion>*:nth-child(n+5),.page-motion>.month-dashboard>*:nth-child(n+5){animation-delay:110ms}
+@keyframes page-section-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+ .page-motion>*,.page-motion>.month-dashboard>*{opacity:1;transform:none;animation:none!important}
+}
+html[data-motion=off] .page-motion>*,html[data-motion=off] .page-motion>.month-dashboard>*{opacity:1;transform:none;animation:none!important}
+
