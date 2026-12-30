@@ -1,0 +1,10 @@
+#ledger-navigation{position:relative;isolation:isolate}
+#ledger-navigation::before{
+ content:'';position:absolute;inset:0 0 auto;pointer-events:none;z-index:-1;
+ background:#e0ede2;border-radius:8px;height:var(--active-height,0);
+ transform:translateY(var(--active-y,0));
+}
+#ledger-navigation button.active{background:transparent;filter:none}
+@media(prefers-reduced-motion:no-preference){
+ #ledger-navigation::before{transition:transform .3s ease-in-out,height .3s ease}
+}

@@ -1,0 +1,7 @@
+.records-table button.records-status.review{position:relative;min-height:28px;color:#754909;border:1px solid #eac782;cursor:pointer}
+.records-table button.records-status.review:hover{background:#ffe4af}
+.records-table button.records-status:focus-visible{outline:2px solid #24583c;outline-offset:2px}
+.bill-alert-month{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bill-alerts ul{margin:0;padding:0;list-style:none;line-height:1.5;overflow-wrap:anywhere}
+.bill-alerts li+li{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.bill-alerts li .muted{margin-top:4px;font-variant-numeric:tabular-nums}

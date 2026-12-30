@@ -1,0 +1,13 @@
+.provisional-dialog[open]{position:fixed;overflow:hidden}
+.provisional-dialog .savings-dialog-content{max-height:calc(100dvh - 40px);overflow:auto}
+.provisional-dialog .provisional-reading-grid>label{justify-content:flex-start}
+.provisional-dialog .provisional-reading-grid{margin-bottom:16px}
+.provisional-dialog input[aria-invalid=true]{border-color:#b42318}
+.provisional-dialog .reading-error{color:#b42318;font-size:13px;line-height:1.4;margin-top:4px}
+.provisional-dialog .savings-dialog-content[inert]{filter:blur(3px);pointer-events:none}
+.provisional-saving{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#ffffffe6;color:#175c40;font-weight:600}
+.provisional-saving::before{content:'';width:30px;height:30px;border:3px solid #bce2ce;border-top-color:#17734b;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+ .provisional-saving::before{animation:provisional-spin .8s linear infinite}
+}
+@keyframes provisional-spin{to{transform:rotate(360deg)}}

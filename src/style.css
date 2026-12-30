@@ -740,7 +740,7 @@ button:focus-visible,.dropdown-menu:focus-visible{outline:2px solid #79aa89;outl
  .shell>aside .brand-row{position:relative;z-index:62}
  .mobile-nav-backdrop{display:block;position:fixed;inset:0;background:#18352e40;z-index:60;touch-action:none}
  .shell>aside .ledger-nav-panel{display:none}
- .shell>aside.mobile-nav-open .ledger-nav-panel{display:flex;flex-direction:column;position:fixed;right:12px;top:68px;width:min(320px,66.6667vw);max-height:calc(100dvh - 80px);overflow:auto;overscroll-behavior:contain;background:#f9fbf8;border:1px solid var(--border);border-radius:13px;box-shadow:0 12px 36px #18352e38;padding:12px;z-index:61;gap:10px}
+ .shell>aside:is(.mobile-nav-open,.mobile-nav-leaving) .ledger-nav-panel{display:flex;flex-direction:column;position:fixed;right:12px;top:68px;width:min(320px,66.6667vw);max-height:calc(100dvh - 80px);overflow:auto;overscroll-behavior:contain;background:#f9fbf8;border:1px solid var(--border);border-radius:13px;box-shadow:0 12px 36px #18352e38;padding:12px;z-index:61;gap:10px}
  .shell>aside.mobile-nav-open nav{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0}
  .shell>aside nav .nav-heading{margin:8px 0 3px}
  .shell>aside nav button{width:100%;min-height:44px;justify-content:flex-start;text-align:left}
