@@ -1,15 +1,12 @@
-import React,{useEffect,useState} from 'react';
+import React,{Suspense,lazy,useCallback,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Analytics} from '@vercel/analytics/react';
 import {createClient} from '@supabase/supabase-js';
 import {watchIdleSession} from './idleSession.js';
 import {calculate,warnings,cycleMonths,monthNames,empty,validate,fields,parseText,num,round,householdConsumption,consumptionSummary,energyReading,defaultTariff,defaultInstallation,energyFlowScale} from './ledger.js';
 import {layoutPage,parseBillPages,detectDistributor} from './billParser.js';
-import {officialUpdates,recentOfficialUpdates,nextOfficialUpdateLimit} from './officialUpdates.js';
-import BillComparison from './BillComparison.jsx';
 import DistributorPicker from './DistributorPicker.jsx';
 import {distributorSelection,selectedDistributor} from './distributors.js';
-import UpdateDescription from './UpdateDescription.jsx';
 import {isPuvvnl,solarSavingsSummary,monthlySolarSavings} from './solarSavings.js';
 import {closeDialog,openDialog,captureDialogOrigin} from './dialogMotion.js';
 import {buildAlertDetail,alertShortTitle} from './alertDetails.js';
@@ -22,6 +19,23 @@ import './billAlerts.css';
 import {applyMotion,cachedMotion,motionDisabled} from './motion.js';
 import {DashboardSkeleton,useRecordFilter} from './Feedback.jsx';
 import './feedback.css';
+import './upgrades.css';
+import {ToastProvider,useToast} from './Toast.jsx';
+import AnimatedNumber from './AnimatedNumber.jsx';
+import BackToTop from './BackToTop.jsx';
+import EmptyState from './EmptyState.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
+import ChunkErrorBoundary from './ErrorBoundary.jsx';
+import {useConnectivity} from './useConnectivity.js';
+import {buildRouteSearch,cycleYearForMonth,isAuthCallbackUrl,parseRoute} from './urlNav.js';
+import {missingBillMonths,momComparison,projectedMonthEndConsumption} from './analytics.js';
+import {detectDuplicateBill,mergePreservingOptional} from './duplicateCheck.js';
+import {buildAnnualExportData} from './exportReport.js';
+import {classifyError} from './errors.js';
+
+const BillComparison=lazy(()=>import('./BillComparison.jsx'));
+const OfficialUpdatesFeed=lazy(()=>import('./OfficialUpdates.jsx'));
+const AccountDialog=lazy(()=>import('./AccountDialog.jsx'));
 const key='solar-ledger-v1';
 const cloud=import.meta.env.VITE_SUPABASE_URL&&import.meta.env.VITE_SUPABASE_ANON_KEY?createClient(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY):null;
 const dateInIndia=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};const currentMonth=dateInIndia().slice(0,7);
@@ -78,7 +92,7 @@ function EnergyChart({months,rows,range}){
   onPointerEnter={e=>{if(e.pointerType==='mouse')reveal(e,b)}} onPointerLeave={e=>{if(e.pointerType==='mouse')setTip(null)}}
   onFocus={e=>reveal(e,b)} onBlur={()=>setTip(null)} onClick={e=>reveal(e,b)}
   onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();reveal(e,b)}}}/>
- </>:<text x={x} y="148" textAnchor="middle" className="chart-text">–<title>{label(m)}: No bill recorded</title></text>}<text x={x} y="173" textAnchor="middle" className="chart-text">{monthNames[Number(m.slice(5))-1].slice(0,3)}{b?.provisional?'*':''}</text></g>})}</svg>{!rows.length&&<p className="chart-empty">Add a monthly bill to see your energy flow.</p>}</div>
+ </>:<text x={x} y="148" textAnchor="middle" className="chart-text">–<title>{label(m)}: No bill recorded</title></text>}<text x={x} y="173" textAnchor="middle" className="chart-text">{monthNames[Number(m.slice(5))-1].slice(0,3)}{b?.provisional?'*':''}</text></g>})}</svg>{!rows.length&&<div className="chart-empty"><EmptyState kind="chart" title="No readings recorded yet." description="Record a bill in Monthly bills to visualize energy flow." compact/></div>}</div>
  {hovered&&<div className="flow-tip" role="tooltip" style={{left:tip.left}}>
   <strong>{marked(hovered)}</strong>
   <div>Import <b>{values.imported}</b></div>
@@ -137,65 +151,47 @@ function AuthScreen({recovery=false,onComplete,session=null,idle=false}){
 }
 function displayName(user){for(const candidate of [user?.user_metadata?.display_name,user?.user_metadata?.full_name,user?.user_metadata?.name]){if(typeof candidate==='string'&&candidate.trim())return candidate.trim().slice(0,80)}return ''}
 function initials(name){return name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]||'').join('').toUpperCase()||'EBT'}
-function AccountDialog({session,onClose,settings,onSavePreferences,origin}){
- const dialog=React.useRef(null);
- const [capacity,setCapacity]=useState(settings.solarCapacity??defaultInstallation.solarCapacity),[location,setLocation]=useState(settings.location??defaultInstallation.location);
- const [preferenceSection,setPreferenceSection]=useState('');
- const [utility,setUtility]=useState(()=>distributorSelection(settings.distributor||'PuVVNL'));
- const [passwordOpen,setPasswordOpen]=useState(false);
- const [name,setName]=useState(()=>displayName(session.user)),[password,setPassword]=useState(''),[confirmPassword,setConfirmPassword]=useState(''),[show,setShow]=useState(false),[busy,setBusy]=useState(''),[msg,setMsg]=useState(''),[error,setError]=useState(false);
- React.useLayoutEffect(()=>{const el=dialog.current;if(el&&!el.open)openDialog(el,origin);return()=>{if(el?.open)el.close()}},[]);
- function close(){closeDialog(dialog.current,origin)}
- function handleClose(){if(origin?.element?.isConnected)origin.element.focus({preventScroll:true});onClose()}
- async function savePreferences(kind,values){if(busy)return false;setPreferenceSection(kind);setBusy(kind);setMsg('');setError(false);try{if(!await onSavePreferences(values))throw Error('Could not save preferences. Please try again.');setMsg(kind==='motion'?'Animation preference saved.':kind==='installation'?'Solar installation details saved.':'Distribution utility saved. Review your tariff rates in Preferences.');return true}catch(e){setError(true);setMsg(e.message);return false}finally{setBusy('')}}
- async function saveDistributor(e){e.preventDefault();const value=selectedDistributor(utility);if(!value||value.length>120)return;if(await savePreferences('distributor',{distributor:value}))setUtility(distributorSelection(value))}
- async function saveInstallation(e){e.preventDefault();await savePreferences('installation',{solarCapacity:Number(capacity),location:location.trim()})}
- async function saveName(e){e.preventDefault();if(busy)return;setPreferenceSection('');const value=name.trim();setError(false);setMsg('');if(!value||value.length>80){setError(true);setMsg('Enter a display name of 1–80 characters.');return}setBusy('name');try{const {error}=await cloud.auth.updateUser({data:{display_name:value}});if(error)throw error;setName(value);setMsg('Display name saved successfully.')}catch(e){setError(true);setMsg(authMessage(e))}finally{setBusy('')}}
- function cancelPassword(){setPasswordOpen(false);setPassword('');setConfirmPassword('');setShow(false);setMsg('');setError(false)}
- async function savePassword(e){e.preventDefault();if(busy)return;setPreferenceSection('');setError(false);setMsg('');if(password!==confirmPassword||password.length<8||new TextEncoder().encode(password).length>72){setError(true);setMsg('Passwords must match and contain 8 or more characters, up to 72 UTF-8 bytes.');return}setBusy('password');try{const {error}=await cloud.auth.updateUser({password});if(error)throw error;setPassword('');setConfirmPassword('');setShow(false);setPasswordOpen(false);setMsg('Password saved. You can sign in using your email and password.')}catch(e){setError(true);setMsg(authMessage(e))}finally{setBusy('')}}
- return <dialog ref={dialog} className="account-dialog" aria-labelledby="account-title" onClose={handleClose} onCancel={e=>{e.preventDefault();if(!busy)close()}}><div className="account-dialog-head"><div><div className="eyebrow">PERSONAL WORKSPACE</div><h2 id="account-title">Account settings</h2></div><button type="button" className="account-close" aria-label="Close account settings" onClick={close} disabled={!!busy}><CloseIcon/></button></div><div className="account-identity"><div className="avatar">{initials(displayName(session.user)||'Personal workspace')}</div><div><b>{displayName(session.user)||'Personal workspace'}</b><small>{session.user.email}</small></div></div><section className="account-section"><h3>Profile</h3><p className="muted">Choose the name shown in your sidebar. Your login email stays the same.</p><form onSubmit={saveName}><label>Display name<input autoComplete="name" maxLength={80} required value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your name" disabled={!!busy}/></label><button disabled={!!busy||!name.trim()}>{busy==='name'?'Saving…':'Save name'}</button></form></section><section className="account-section"><h3>Distribution utility</h3><p className="muted">Changing your distributor keeps recorded bills and configured rates unchanged. Review your new utility’s tariff rates in Preferences.</p><form onSubmit={saveDistributor}><DistributorPicker selection={utility} onChange={setUtility} disabled={!!busy}/><button disabled={!!busy||!selectedDistributor(utility)}>{busy==='distributor'?'Saving…':'Save distributor'}</button></form>{preferenceSection==='distributor'&&msg&&<p className={'auth-message '+(error?'auth-error':'auth-success')} role={error?'alert':'status'}>{msg}</p>}</section><section className="account-section"><h3>Solar installation details</h3><form onSubmit={saveInstallation}><label>Solar array capacity (kW)<input type="number" min="0.01" step="any" required value={capacity} onChange={e=>setCapacity(e.target.value)} disabled={!!busy}/></label><label>Location<input required maxLength={120} value={location} onChange={e=>setLocation(e.target.value)} disabled={!!busy}/></label><button disabled={!!busy||!location.trim()}>{busy==='installation'?'Saving…':'Save installation details'}</button></form>{preferenceSection==='installation'&&msg&&<p className={'auth-message '+(error?'auth-error':'auth-success')} role={error?'alert':'status'}>{msg}</p>}</section>
- <section className="account-section motion-setting"><h3>Appearance &amp; Motion</h3>
-  <label><input type="checkbox" role="switch" disabled={!!busy} checked={settings.animations!==false} onChange={e=>savePreferences('motion',{animations:e.target.checked})}/>Enable animations</label>
-  <small className="muted">Your device’s reduced-motion setting takes priority.</small>
-  {preferenceSection==='motion'&&<p role={error?'alert':'status'} className={error?'auth-error':'auth-success'}>{busy==='motion'?'Saving…':msg}</p>}
- </section>
- <section className="account-section">{!passwordOpen?<button type="button" disabled={!!busy} aria-expanded={false} onClick={()=>{setPasswordOpen(true);setMsg('');setError(false);setPreferenceSection('')}}>Change Password</button>:<><h3>Set / change password</h3><p className="muted">Use at least 8 characters. Google and email-link users can also set a password here.</p><form onSubmit={savePassword}><label>New password<div className="password-wrap"><input type={show?'text':'password'} autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} disabled={!!busy}/><button type="button" className="password-toggle" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(v=>!v)}>{show?'Hide':'Show'}</button></div></label><label>Confirm password<input type={show?'text':'password'} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} disabled={!!busy}/></label><button disabled={!!busy}>{busy==='password'?'Saving…':'Save password'}</button><button type="button" className="outline" disabled={!!busy} onClick={cancelPassword}>Cancel</button></form></>}</section>{!preferenceSection&&msg&&<p className={'auth-message '+(error?'auth-error':'auth-success')} role={error?'alert':'status'}>{msg}</p>}<div className="account-dialog-footer"><button type="button" className="outline" onClick={close} disabled={!!busy}>Done</button></div></dialog>
-}
-
-function TariffPreferences({customRates,busy,onSave,hasDefault}){
+function TariffPreferences({customRates,busy,onSave,hasDefault,onDirtyChange}){
  const [customTariff,setCustomTariff]=useState(!!customRates),[tariff,setTariff]=useState(()=>({...defaultTariff,...customRates}));
- async function resetTariff(){if(await onSave(null)){setTariff({...defaultTariff});setCustomTariff(false)}}
- function saveTariff(e){
+ const initial=React.useMemo(()=>JSON.stringify({custom:!!customRates,rates:{...defaultTariff,...customRates}}),[customRates]);
+ const current=JSON.stringify({custom:customTariff,rates:Object.fromEntries(Object.keys(defaultTariff).map(k=>[k,Number(tariff[k])]))});
+ const isDirty=current!==initial;
+ useEffect(()=>{onDirtyChange?.(isDirty);return()=>onDirtyChange?.(false)},[isDirty,onDirtyChange]);
+ useEffect(()=>{if(!isDirty)return;const onUnload=e=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',onUnload);return()=>window.removeEventListener('beforeunload',onUnload)},[isDirty]);
+ async function resetTariff(){if(await onSave(null)){setTariff({...defaultTariff});setCustomTariff(false);onDirtyChange?.(false)}}
+ async function saveTariff(e){
   e.preventDefault();
   if(!customTariff)return resetTariff();
-  return onSave(Object.fromEntries(Object.keys(defaultTariff).map(k=>[k,Number(tariff[k])])));
+  if(await onSave(Object.fromEntries(Object.keys(defaultTariff).map(k=>[k,Number(tariff[k])]))))onDirtyChange?.(false);
  }
  return <section className="panel tariff-card"><h2>Tariff rate override</h2>
   <p className="muted">Custom rates apply to solar savings estimates, not saved bills. Fixed charges are reference-only.{!hasDefault&&' This distributor requires custom rates to show savings.'}</p>
   <form className="account-section" onSubmit={saveTariff}>
    <label className="tariff-override-toggle"><input type="checkbox" checked={customTariff} onChange={e=>setCustomTariff(e.target.checked)} disabled={busy}/> Use custom tariff rates</label>
    {customTariff&&<div className="account-tariff-fields">{[['slab1','0–150 units (₹/kWh)'],['slab2','151–300 units (₹/kWh)'],['slab3','Above 300 units (₹/kWh)'],['fixed','Fixed charge (₹/kW/month)']].map(([k,title])=><label key={k}>{title}<input type="number" min="0" step="any" required value={tariff[k]} onChange={e=>setTariff({...tariff,[k]:e.target.value})} disabled={busy}/></label>)}</div>}
-   <div className="account-tariff-actions"><button disabled={busy}>Save tariff rates</button><button type="button" className="outline" disabled={busy} onClick={resetTariff}>{hasDefault?'Reset to default':'Remove custom rates'}</button></div>
+   <div className="account-tariff-actions"><button disabled={busy} aria-busy={busy||undefined}>{busy?<><span className="btn-spinner" aria-hidden="true"/>Saving…</>:'Save tariff rates'}</button><button type="button" className="outline" disabled={busy} onClick={resetTariff}>{hasDefault?'Reset to default':'Remove custom rates'}</button></div>
   </form>
  </section>
 }
 function App(){
  const [session,setSession]=useState(null),[initialized,setInitialized]=useState(!cloud),[recovery,setRecovery]=useState(()=>new URLSearchParams(location.search).get('auth')==='recovery'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery');
- const [idle,setIdle]=useState(false);
+ const [idle,setIdle]=useState(false),[sessionWarning,setSessionWarning]=useState(false);
+ const watcherRef=useRef(null);
  useEffect(()=>{
   if(!cloud)return;
-  return watchIdleSession(cloud.auth,(event,s,expired)=>{
+  const stop=watchIdleSession(cloud.auth,(event,s,expired)=>{
    if(event==='PASSWORD_RECOVERY')setRecovery(true);
-   if(event==='SIGNED_OUT')setRecovery(false);
+   if(event==='SIGNED_OUT'){setRecovery(false);setSessionWarning(false)}
    setIdle(expired);setSession(s);setInitialized(true);
+  },window,{
+   onWarning:(active)=>setSessionWarning(active)
   });
+  watcherRef.current=stop;
+  return()=>{stop();watcherRef.current=null};
  },[]);
- function finishRecovery(){setRecovery(false);history.replaceState(null,'',location.pathname)}
- if(!cloud)return <Ledger session={null}/>;
- if(!initialized)return <DashboardSkeleton status="Checking session…"/>;
- if(recovery&&session)return <AuthScreen key={'recovery-'+session.user.id} recovery session={session} onComplete={finishRecovery}/>;
- if(!session)return <AuthScreen key="signed-out" idle={idle}/>;
- return <Ledger key={session.user.id} session={session}/>;
+ const continueSession=useCallback(()=>{watcherRef.current?.continueSession?.();setSessionWarning(false)},[]);
+ function finishRecovery(){setRecovery(false);history.replaceState(null,'',location.pathname+'?tab=dashboard')}
+ return <ToastProvider>{!cloud?<Ledger session={null}/>:!initialized?<DashboardSkeleton status="Checking session…"/>:recovery&&session?<AuthScreen key={'recovery-'+session.user.id} recovery session={session} onComplete={finishRecovery}/>:!session?<AuthScreen key="signed-out" idle={idle}/>:<Ledger key={session.user.id} session={session} sessionWarning={sessionWarning} onContinueSession={continueSession}/>}</ToastProvider>;
 }
 
 // Browser-only extraction. Used for both onboarding and bill import; never stores the PDF.
@@ -267,20 +263,24 @@ function ProvisionalDialog({month,prior,existing,busy,onSave,onClose,origin}){
  const ref=React.useRef(null);
  const [saving,setSaving]=useState(false);
  const errorRef=React.useRef(null);
- const [form,setForm]=useState(()=>({readingDate:localDate().slice(0,7)===month?localDate():existing?.readingDate||localDate(),importPrevious:existing?.importPrevious??prior?.importCurrent??'',exportPrevious:existing?.exportPrevious??prior?.exportCurrent??'',importCurrent:existing?.importCurrent??'',exportCurrent:existing?.exportCurrent??'',generation:existing?.generation??'',opening:existing?.opening??prior?.closing??'',importMultiplier:existing?.importMultiplier??(Number(prior?.importCurrent)>Number(prior?.importPrevious)?round(num(prior.import)/(num(prior.importCurrent)-num(prior.importPrevious))):1),exportMultiplier:existing?.exportMultiplier??(Number(prior?.exportCurrent)>Number(prior?.exportPrevious)?round(num(prior.export)/(num(prior.exportCurrent)-num(prior.exportPrevious))):1)}));
+ const [confirmDiscard,setConfirmDiscard]=useState(false);
+ const [saveFailed,setSaveFailed]=useState(false);
+ const initial=React.useMemo(()=>({readingDate:localDate().slice(0,7)===month?localDate():existing?.readingDate||localDate(),importPrevious:existing?.importPrevious??prior?.importCurrent??'',exportPrevious:existing?.exportPrevious??prior?.exportCurrent??'',importCurrent:existing?.importCurrent??'',exportCurrent:existing?.exportCurrent??'',generation:existing?.generation??'',opening:existing?.opening??prior?.closing??'',importMultiplier:existing?.importMultiplier??(Number(prior?.importCurrent)>Number(prior?.importPrevious)?round(num(prior.import)/(num(prior.importCurrent)-num(prior.importPrevious))):1),exportMultiplier:existing?.exportMultiplier??(Number(prior?.exportCurrent)>Number(prior?.exportPrevious)?round(num(prior.export)/(num(prior.exportCurrent)-num(prior.exportPrevious))):1)}),[month,prior,existing]);
+ const [form,setForm]=useState(initial);
  const [error,setError]=useState('');
+ const isDirty=JSON.stringify(form)!==JSON.stringify(initial);
+ useEffect(()=>{if(!isDirty)return;const onUnload=e=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',onUnload);return()=>window.removeEventListener('beforeunload',onUnload)},[isDirty]);
  React.useLayoutEffect(()=>{const el=ref.current;if(el&&!el.open)openDialog(el,origin);return()=>{if(el?.open)el.close()}},[]);
  const keys=[['importPrevious','Opening import meter reading'],['exportPrevious','Opening export meter reading'],['importCurrent','Current import meter reading'],['exportCurrent','Current export meter reading'],['generation','Solar generation to date (kWh)'],['opening','Opening surplus (kWh)'],['importMultiplier','Import meter multiplier'],['exportMultiplier','Export meter multiplier']];
  const imp=round((num(form.importCurrent)-num(form.importPrevious))*num(form.importMultiplier)),exp=round((num(form.exportCurrent)-num(form.exportPrevious))*num(form.exportMultiplier));
  const minima=provisionalMinimumErrors(form,existing);
  useEffect(()=>{if(error)errorRef.current?.focus()},[error]);
- function change(e){setError('');setForm({...form,[e.target.name]:e.target.value})}
- async function submit(e){
-  e.preventDefault();
-  if(busy||saving)return;
-  setError('');
+ function change(e){setError('');setSaveFailed(false);setForm({...form,[e.target.name]:e.target.value})}
+ function requestClose(){if(busy||saving)return;if(isDirty){setConfirmDiscard(true);return}closeDialog(ref.current,origin)}
+ async function attemptSave(){
+  setError('');setSaveFailed(false);
   const first=Object.keys(minima)[0];
-  if(first){e.currentTarget.elements.namedItem(first).focus();return}
+  if(first){ref.current?.querySelector(`[name="${first}"]`)?.focus();return}
   if(keys.some(([k])=>energyReading(form[k])===null)||num(form.importMultiplier)<=0||num(form.exportMultiplier)<=0||imp<0||exp<0||householdConsumption({import:imp,export:exp,generation:form.generation})===null){setError('Check readings, positive multipliers and generation; export cannot exceed generation.');return}
   if(form.readingDate.slice(0,7)!==month||form.readingDate>localDate()||(prior?.periodEnd&&form.readingDate<=prior.periodEnd)){setError('Choose a reading date in this month, after the previous bill period and not in the future.');return}
   if(existing&&form.readingDate<existing.readingDate){setError('Choose a reading date on or after '+existing.readingDate+'.');return}
@@ -291,12 +291,13 @@ function ProvisionalDialog({month,prior,existing,busy,onSave,onClose,origin}){
   try{saved=await onSave(record)}
   catch{saved=false}
   finally{setSaving(false)}
-  if(saved)await closeDialog(ref.current,origin);
-  else setError('Readings could not be saved. Your entries are still here. Please try again.');
+  if(saved){setSaveFailed(false);await closeDialog(ref.current,origin)}
+  else{setSaveFailed(true);setError('Unable to save your changes. Please check your connection and try again.')}
  }
- return <dialog ref={ref} className="account-dialog savings-dialog provisional-dialog" onClose={onClose} onCancel={e=>{e.preventDefault();if(!busy&&!saving)closeDialog(ref.current,origin)}} aria-label="Update current month readings">
+ async function submit(e){e.preventDefault();if(busy||saving)return;await attemptSave()}
+ return <><dialog ref={ref} className="account-dialog savings-dialog provisional-dialog" onClose={onClose} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===e.currentTarget)requestClose()}} aria-label="Update current month readings">
   <div className="savings-dialog-content" inert={saving} aria-busy={saving}>
-   <header className="savings-dialog-head"><div><h2>{label(month)}* readings</h2><p className="muted">Enter cumulative meter readings and solar generation for the same period. Opening readings and meter multipliers are carried over when available.</p></div><button type="button" className="account-close" disabled={busy||saving} onClick={()=>closeDialog(ref.current,origin)} aria-label="Close"><CloseIcon/></button></header>
+   <header className="savings-dialog-head"><div><h2>{label(month)}* readings</h2><p className="muted">Enter cumulative meter readings and solar generation for the same period. Opening readings and meter multipliers are carried over when available.</p></div><button type="button" className="account-close" disabled={busy||saving} onClick={requestClose} aria-label="Close"><CloseIcon/></button></header>
    <form onSubmit={submit}>
     <label>Reading date<input name="readingDate" type="date" required min={month+'-01'} max={localDate()} value={form.readingDate} onChange={change}/></label>
     <div className="grid provisional-reading-grid">{keys.filter(([k])=>k!=='importMultiplier'&&k!=='exportMultiplier').map(([k,t])=>{
@@ -305,12 +306,14 @@ function ProvisionalDialog({month,prior,existing,busy,onSave,onClose,origin}){
       {errorId&&<span id={errorId} className="reading-error" role="alert">Enter at least {minimum.toLocaleString('en-IN',{maximumSignificantDigits:17})}{k==='generation'?' kWh':''}.</span>}
      </label>
     })}</div>
-    {error&&<p ref={errorRef} tabIndex={-1} className="warning" role="alert">{error}</p>}
-    <button disabled={busy||saving}>Save provisional readings</button>
+    {error&&!saveFailed&&<p ref={errorRef} tabIndex={-1} className="warning" role="alert">{error}</p>}
+    {saveFailed&&<div ref={errorRef} tabIndex={-1} className="retry-banner" role="alert"><span>{error}</span><div className="retry-banner-actions"><button type="button" disabled={busy||saving} onClick={attemptSave}>Retry</button><button type="button" className="outline" disabled={busy||saving} onClick={()=>{setSaveFailed(false);setError('')}}>Cancel</button></div></div>}
+    <button disabled={busy||saving} aria-busy={saving||undefined}>{saving?<><span className="btn-spinner" aria-hidden="true"/>Saving…</>:'Save provisional readings'}</button>
    </form>
   </div>
   {saving&&<div className="provisional-saving" role="status">Saving readings…</div>}
  </dialog>
+ {confirmDiscard&&<ConfirmDialog title="Discard changes?" message="You have unsaved changes. Leaving now will discard them." confirmLabel="Discard changes" cancelLabel="Keep editing" confirmTone="danger" onCancel={()=>setConfirmDiscard(false)} onConfirm={()=>{setConfirmDiscard(false);closeDialog(ref.current,origin)}}/>}</>;
 }
 function ConsumptionBreakdown({months,rows,consumption,cycleLabel,onView}){
  const dialog=React.useRef(null),trigger=React.useRef(null),originRef=React.useRef(null);
@@ -397,13 +400,16 @@ function MonthDashboard({bill,rows,settings,distributor,previous,onSelect,onBack
  </section>
 }
 
-function AlertDetailDialog({bill,prior,message,origin,onClose}){
+function AlertDetailDialog({bill,prior,message,origin,exists=true,onClose,onReview,onEditBill}){
  const ref=React.useRef(null),titleId=React.useId();
+ const [confirmEdit,setConfirmEdit]=useState(false);
  const detail=buildAlertDetail(bill,message,prior);
  React.useLayoutEffect(()=>{const el=ref.current;if(el&&!el.open)openDialog(el,origin);return()=>{if(el?.open)el.close()}},[]);
  const close=()=>closeDialog(ref.current,origin);
  const handleClose=()=>{if(origin?.element?.isConnected)origin.element.focus({preventScroll:true});onClose()};
- return <dialog ref={ref} className="account-dialog savings-dialog alert-detail-dialog" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();close()}} onClose={handleClose} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+ async function review(){await closeDialog(ref.current,origin);onReview?.(bill)}
+ async function proceedEdit(){setConfirmEdit(false);await closeDialog(ref.current,origin);onEditBill?.(bill)}
+ return <><dialog ref={ref} className="account-dialog savings-dialog alert-detail-dialog" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();close()}} onClose={handleClose} onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="savings-dialog-content">
    <header className="savings-dialog-head">
     <div><div className="alert-detail-month">{detail.monthLabel}</div><h2 id={titleId}>{detail.title}</h2></div>
@@ -414,9 +420,17 @@ function AlertDetailDialog({bill,prior,message,origin,onClose}){
    <div className="alert-detail-group"><h3>Calculation</h3><div className="alert-detail-calc"><span className="alert-formula">{detail.formula}</span><span className="alert-substitution">{detail.substitution}</span></div></div>
    <div className="alert-detail-group"><h3>Reason for alert</h3><p>{detail.reason}</p></div>
    <div className="alert-detail-group"><h3>Recommended action</h3><p>{detail.action}</p></div>
-   <footer className="alert-detail-footer"><button type="button" className="outline" onClick={close}>Close</button></footer>
+   {!exists&&<p className="alert-detail-missing" role="status">This bill is no longer available in your records. It may have been deleted.</p>}
+   <footer className="alert-detail-footer">
+    {exists&&<div className="alert-action-primary-group">
+     {onReview&&<button type="button" className="secondary" onClick={review}>Review in Monthly bills</button>}
+     {onEditBill&&<button type="button" className="outline" onClick={()=>setConfirmEdit(true)}>Edit bill</button>}
+    </div>}
+    <button type="button" className="outline" onClick={close}>Close</button>
+   </footer>
   </div>
- </dialog>;
+ </dialog>
+ {confirmEdit&&<ConfirmDialog title="Edit this bill?" message={'Open the edit form for '+marked(bill)+'? Your alert explanation will close and no changes are saved until you confirm.'} confirmLabel="Open editor" cancelLabel="Keep viewing" onCancel={()=>setConfirmEdit(false)} onConfirm={proceedEdit}/>}</>;
 }
 
 function BillAlerts({bill,issues,prior,trigger,origin,onClose}){
@@ -432,38 +446,150 @@ function BillAlerts({bill,issues,prior,trigger,origin,onClose}){
  </dialog>
 }
 
-function MonthlyRecords({rows,cycleLabel,previous,onEdit,onDelete,onAdd,onView,busy}){
+function ExportMenu({onExport,disabled,busyFormat}){
+ const [open,setOpen]=useState(false);
+ const root=React.useRef(null);
+ useEffect(()=>{
+  if(!open)return;
+  const outside=e=>{if(!root.current?.contains(e.target))setOpen(false)};
+  const esc=e=>{if(e.key==='Escape')setOpen(false)};
+  document.addEventListener('pointerdown',outside);
+  document.addEventListener('keydown',esc);
+  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)};
+ },[open]);
+ return <div className="export-dropdown-wrap" ref={root}>
+  <button type="button" className="outline export-trigger" disabled={disabled||!!busyFormat} aria-haspopup="menu" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+   {busyFormat?<><span className="btn-spinner" aria-hidden="true"/>Exporting…</>:<><Icon name="upload" size={14}/> Export <svg width="12" height="12" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg></>}
+  </button>
+  {open&&<div className="export-menu" role="menu" aria-label="Export annual summary">
+   <button type="button" role="menuitem" onClick={()=>{setOpen(false);onExport('pdf')}}>Download PDF</button>
+   <button type="button" role="menuitem" onClick={()=>{setOpen(false);onExport('xlsx')}}>Download Excel</button>
+  </div>}
+ </div>;
+}
+
+function MonthlyRecords({rows,months,settings,distributor,cycleLabel,previous,onEdit,onDelete,onAdd,onView,busy,highlightedMonth,onClearHighlight}){
  const [alert,setAlert]=useState(null);
+ const [confirmDelete,setConfirmDelete]=useState(null);
+ const [exportBusy,setExportBusy]=useState('');
+ const toast=useToast();
+ const scrollRef=React.useRef(null),groupsRowRef=React.useRef(null);
+ const [stickyPage,setStickyPage]=useState(false);
  const {filter,requested,select:setFilter,phase}=useRecordFilter(),[order,setOrder]=useState('asc');
  const records=rows.map(b=>({b,issues:warnings(b,previous(b)),consumption:householdConsumption(b)}));
  const reviewCount=records.filter(r=>r.issues.length>0||r.b.provisional).length;
  const displayed=records.filter(r=>filter==='all'||(filter==='review'?r.issues.length>0||r.b.provisional:!r.issues.length&&!r.b.provisional)).sort((a,b)=>order==='asc'?a.b.month.localeCompare(b.b.month):b.b.month.localeCompare(a.b.month));
  const reading=v=>energyReading(v)===null?'—':units(v);
  const filters=[['all','All bills',records.length],['matched','Matched',records.length-reviewCount],['review','Needs review',reviewCount]];
- return <section className="panel monthly-records"><div className="records-heading"><div><h2>Monthly records</h2><p className="muted">Your electricity bills for {cycleLabel}</p></div><div className="records-coverage"><div><span>Cycle coverage</span><b>{rows.length} / 12 months</b></div><div className="records-progress" role="progressbar" aria-label="Saved months in annual cycle" aria-valuenow={rows.length} aria-valuemin={0} aria-valuemax={12}><i style={{width:rows.length/12*100+'%'}}/></div></div></div><div className="records-toolbar"><div className="records-filters" role="group" aria-label="Filter monthly records">{filters.map(([key,name,count])=><button key={key} type="button" aria-pressed={requested===key} className={requested===key?'selected':''} onClick={()=>setFilter(key)}>{name}<span>{count}</span></button>)}</div><Dropdown className="records-sort" label="Sort records" value={order} onChange={setOrder} options={[{value:'asc',label:'Oldest first'},{value:'desc',label:'Newest first'}]}/></div><div className="records-scroll scroll" tabIndex={0} role="region" aria-label="Monthly bill records"><table className="records-table"><thead><tr className="records-groups"><th scope="col" rowSpan={2} className="records-month-head">Billing month</th><th scope="colgroup" colSpan={4}><span><Icon name="bolt" size={14}/> Energy (kWh)</span></th><th scope="colgroup" colSpan={2}><span><Icon name="layers" size={14}/> Surplus (kWh)</span></th><th scope="colgroup" colSpan={2}><span><Icon name="file" size={14}/> Billing</span></th><th scope="col" rowSpan={2}>Bill check</th><th scope="col" rowSpan={2}>Actions</th></tr><tr className="records-columns"><th scope="col" className="records-import">Import</th><th scope="col" className="records-export">Export</th><th scope="col">Generation</th><th scope="col" className="records-consumption">Consumption</th><th scope="col">Opening</th><th scope="col">Closing <small>reported</small></th><th scope="col">Billable <small>kWh</small></th><th scope="col" className="records-amount">Actual bill</th></tr></thead><tbody key={filter} className={phase}>{displayed.map(({b,issues,consumption},i)=><tr key={b.month} style={{animationDelay:phase==='rows-in'?Math.min(i,9)*10+'ms':undefined}}><th scope="row"><button type="button" className="records-month records-month-link" onClick={()=>onView(b)} aria-label={'View '+marked(b)+' dashboard'}><span className="records-month-icon"><Icon name="calendar" size={15}/></span>{marked(b)}<span className="month-link-arrow" aria-hidden="true">›</span></button></th><td>{reading(b.import)}</td><td>{reading(b.export)}</td><td>{reading(b.generation)}</td><td className="records-consumption">{consumption===null?'—':units(consumption)}</td><td>{reading(b.opening)}</td><td>{b.provisional?units(calculate(b).closing)+'*':reading(b.closing)}</td><td>{units(calculate(b).billable)}</td><td className="records-amount">{b.amount===''||b.amount==null?'—':money(b.amount)}</td>
+
+ // Measure topbar & grouped header row heights so both sticky header rows align pixel-perfectly.
+ useEffect(()=>{
+  const wrap=scrollRef.current;
+  if(!wrap)return;
+  const measure=()=>{
+   const topbar=document.querySelector('.topbar');
+   const tbH=topbar&&getComputedStyle(topbar).position==='sticky'?topbar.getBoundingClientRect().height:0;
+   const grH=groupsRowRef.current?.getBoundingClientRect().height||34;
+   wrap.style.setProperty('--topbar-h',tbH+'px');
+   wrap.style.setProperty('--groups-row-h',grH+'px');
+   const table=wrap.querySelector('.records-table');
+   const canStickPage=window.innerWidth>=1024&&table&&table.scrollWidth<=wrap.clientWidth+2;
+   setStickyPage(!!canStickPage);
+  };
+  measure();
+  const ro=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
+  ro?.observe(wrap);
+  const topbar=document.querySelector('.topbar');
+  if(topbar)ro?.observe(topbar);
+  if(groupsRowRef.current)ro?.observe(groupsRowRef.current);
+  window.addEventListener('resize',measure);
+  return()=>{ro?.disconnect();window.removeEventListener('resize',measure)};
+ },[displayed.length]);
+
+ // When navigated from Alert details, reset filter to show the row, scroll to it, and highlight briefly.
+ useEffect(()=>{
+  if(!highlightedMonth)return;
+  if(requested!=='all')setFilter('all');
+  const timer=setTimeout(()=>{
+   const row=scrollRef.current?.querySelector(`tr[data-month="${highlightedMonth}"]`);
+   row?.scrollIntoView({behavior:motionDisabled()?'auto':'smooth',block:'center'});
+  },120);
+  const clear=setTimeout(()=>onClearHighlight?.(),3400);
+  return()=>{clearTimeout(timer);clearTimeout(clear)};
+ },[highlightedMonth,requested,setFilter,onClearHighlight]);
+
+ async function handleExport(format){
+  if(exportBusy)return;
+  setExportBusy(format);
+  try{
+   const report=buildAnnualExportData({months,rows,settings,distributor,cycleLabel,generatedAt:localDate()});
+   if(format==='pdf'){
+    const {downloadPdfReport}=await import('./exportPdf.js');
+    await downloadPdfReport(report,months);
+   }else{
+    const {downloadExcelReport}=await import('./exportXlsx.js');
+    await downloadExcelReport(report,months);
+   }
+   toast.success('Report downloaded.');
+  }catch(e){
+   toast.error(classifyError(e).kind==='network'?'Could not load export tools. Check your connection and try again.':'Unable to generate report right now. Please try again.');
+  }finally{
+   setExportBusy('');
+  }
+ }
+
+ return <section className="panel monthly-records"><div className="records-heading"><div><h2>Monthly records</h2><p className="muted">Your electricity bills for {cycleLabel}</p></div><div className="records-coverage"><div><span>Cycle coverage</span><b>{rows.length} / 12 months</b></div><div className="records-progress" role="progressbar" aria-label="Saved months in annual cycle" aria-valuenow={rows.length} aria-valuemin={0} aria-valuemax={12}><i style={{width:rows.length/12*100+'%'}}/></div></div></div><div className="records-toolbar"><div className="records-filters" role="group" aria-label="Filter monthly records">{filters.map(([key,name,count])=><button key={key} type="button" aria-pressed={requested===key} className={requested===key?'selected':''} onClick={()=>setFilter(key)}>{name}<span>{count}</span></button>)}</div><div className="records-toolbar-right"><Dropdown className="records-sort" label="Sort records" value={order} onChange={setOrder} options={[{value:'asc',label:'Oldest first'},{value:'desc',label:'Newest first'}]}/><ExportMenu onExport={handleExport} disabled={!months?.length} busyFormat={exportBusy}/></div></div><div ref={scrollRef} className={'records-scroll scroll'+(stickyPage?' is-sticky-page':'')} tabIndex={0} role="region" aria-label="Monthly bill records"><table className="records-table"><thead><tr ref={groupsRowRef} className="records-groups"><th scope="col" rowSpan={2} className="records-month-head">Billing month</th><th scope="colgroup" colSpan={4}><span><Icon name="bolt" size={14}/> Energy (kWh)</span></th><th scope="colgroup" colSpan={2}><span><Icon name="layers" size={14}/> Surplus (kWh)</span></th><th scope="colgroup" colSpan={2}><span><Icon name="file" size={14}/> Billing</span></th><th scope="col" rowSpan={2}>Bill check</th><th scope="col" rowSpan={2}>Actions</th></tr><tr className="records-columns"><th scope="col" className="records-import">Import</th><th scope="col" className="records-export">Export</th><th scope="col">Generation</th><th scope="col" className="records-consumption">Consumption</th><th scope="col">Opening</th><th scope="col">Closing <small>reported</small></th><th scope="col">Billable <small>kWh</small></th><th scope="col" className="records-amount">Actual bill</th></tr></thead><tbody key={filter} className={phase}>{displayed.map(({b,issues,consumption},i)=><tr key={b.month} data-month={b.month} className={highlightedMonth===b.month?'is-highlighted':undefined} style={{animationDelay:phase==='rows-in'?Math.min(i,9)*10+'ms':undefined}}><th scope="row"><button type="button" className="records-month records-month-link" onClick={()=>onView(b)} aria-label={'View '+marked(b)+' dashboard'}><span className="records-month-icon"><Icon name="calendar" size={15}/></span>{marked(b)}<span className="month-link-arrow" aria-hidden="true">›</span></button></th><td>{reading(b.import)}</td><td>{reading(b.export)}</td><td>{reading(b.generation)}</td><td className="records-consumption">{consumption===null?'—':units(consumption)}</td><td>{reading(b.opening)}</td><td>{b.provisional?units(calculate(b).closing)+'*':reading(b.closing)}</td><td>{units(calculate(b).billable)}</td><td className="records-amount">{b.amount===''||b.amount==null?'—':money(b.amount)}</td>
   <td>{b.provisional?<span className="records-status review">Provisional</span>:issues.length?
    <button type="button" className="records-status review" aria-haspopup="dialog" onClick={e=>setAlert({bill:b,issues,prior:previous(b),trigger:e.currentTarget,origin:captureDialogOrigin(e.currentTarget,e)})}>
     <Icon name="bell" size={13}/>{issues.length} {issues.length===1?'alert':'alerts'}<span className="bill-alert-month"> for {marked(b)}</span>
    </button>:<span className="records-status matched"><span aria-hidden="true">✓</span> Matched</span>}</td>
-  <td><div className="records-actions"><button type="button" className="records-edit" disabled={busy} onClick={e=>onEdit(b,e.currentTarget,e)} aria-label={'Edit '+marked(b)}>{b.provisional?'Update':'Edit'}</button><button type="button" className="records-delete" disabled={busy} onClick={()=>onDelete(b)} aria-label={'Delete '+marked(b)}>Delete</button></div></td></tr>)}</tbody></table></div>
+  <td><div className="records-actions"><button type="button" className="records-edit" disabled={busy} onClick={e=>onEdit(b,e.currentTarget,e)} aria-label={'Edit '+marked(b)}>{b.provisional?'Update':'Edit'}</button><button type="button" className="records-delete" disabled={busy} onClick={e=>setConfirmDelete({bill:b,origin:captureDialogOrigin(e.currentTarget,e)})} aria-label={'Delete '+marked(b)}>Delete</button></div></td></tr>)}</tbody></table></div>
   {alert&&<BillAlerts {...alert} onClose={()=>setAlert(null)}/>}
-  {!displayed.length&&<div key={filter} className={'records-empty '+phase}><span className="icon-box green"><Icon name="file"/></span><b>{rows.length?'No records match this filter':'No bills in this cycle'}</b><p className="muted">{rows.length?'Choose another filter to view your saved bills.':'Add your first monthly bill to start tracking your energy.'}</p><button type="button" className="outline" onClick={rows.length?()=>setFilter('all'):onAdd}>{rows.length?'Show all bills':'Add bill'}</button></div>}<div className="records-footer"><span aria-live="polite">Showing {displayed.length} of {rows.length} saved {rows.length===1?'bill':'bills'}</span><span>— Not recorded · Matched means no detected reconciliation alerts</span></div></section>
+  {confirmDelete&&<ConfirmDialog title={'Delete '+marked(confirmDelete.bill)+'?'} message="This removes the saved record from this annual cycle. This action cannot be undone." confirmLabel="Delete bill" cancelLabel="Cancel" confirmTone="danger" origin={confirmDelete.origin} onCancel={()=>setConfirmDelete(null)} onConfirm={()=>{const b=confirmDelete.bill;setConfirmDelete(null);onDelete(b)}}/>}
+  {!displayed.length&&<div key={filter} className={phase}><EmptyState kind={rows.length?'filter':'bills'} title={rows.length?'No bills match this filter.':'Start tracking your electricity usage.'} description={rows.length?'Try clearing the active filter to view all recorded bills.':'Add your first monthly bill or import a PDF to begin tracking.'} actionLabel={rows.length?'Clear filter':'Add your first bill'} actionVariant={rows.length?'outline':'primary'} onAction={rows.length?()=>setFilter('all'):onAdd} compact/></div>}<div className="records-footer"><span aria-live="polite">Showing {displayed.length} of {rows.length} saved {rows.length===1?'bill':'bills'}</span><span>— Not recorded · Matched means no detected reconciliation alerts</span></div></section>
 }
 
-function BillEntryDialog({dialogRef:ref,busy,status,editing,onDismiss,origin,children}){
+function BillEntryDialog({dialogRef:ref,busy,status,editing,dirty,onDismiss,origin,children}){
  const titleId=React.useId();
+ const [confirmDiscard,setConfirmDiscard]=useState(false);
  React.useLayoutEffect(()=>{const el=ref.current;if(el&&!el.open)openDialog(el,origin);return()=>{if(el?.open)el.close()}},[]);
- return <dialog ref={ref} className="account-dialog savings-dialog bill-entry-dialog" id="bill-entry-dialog" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();if(!busy)onDismiss()}}><header className="bill-dialog-header"><div className="savings-dialog-head"><div><h2 id={titleId}>{editing?'Edit bill':'Add new bill'}</h2><p className="muted">Enter the bill details or import a PDF for review.</p></div><button type="button" className="account-close" autoFocus disabled={busy} onClick={onDismiss} aria-label="Close bill entry"><CloseIcon/></button></div>{status&&<p className="bill-dialog-status" role="status">{status}</p>}</header><div className="bill-dialog-content">{children}</div></dialog>
-}
-function OfficialUpdatesFeed(){
- const [limit,setLimit]=useState(3);
- const updates=recentOfficialUpdates(officialUpdates);
- return <section className="panel official-feed"><div className="panel-heading"><div><h2>What's new in Electricity Bill Tracker</h2><p className="muted">Website improvements and announcements from the developer.</p></div><span className="official-label"><Icon name="book" size={16}/> Official</span></div><div className="official-notice"><Icon name="bell" size={17}/><span>These updates are published by the website maintainer and are the same for all users.</span></div><div className="official-list">{updates.slice(0,limit).map((u,i)=><article className="official-entry" key={u.id}><div className="official-marker"><Icon name={u.category==='Account'?'settings':'book'} size={19}/></div><div className="official-body"><div className="official-meta"><time dateTime={u.date}>{new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(u.date+'T00:00:00Z'))}</time><span className="official-category">{u.category}</span>{i===0&&<span className="official-latest">Latest</span>}</div><h3>{u.title}</h3><UpdateDescription text={u.notes}/>{u.url&&/^https?:\/\//i.test(u.url)&&<a href={u.url} target="_blank" rel="noreferrer">Learn more ↗</a>}</div></article>)}{!updates.length&&<p className="muted">No announcements have been published yet.</p>}</div>{updates.length>3&&<div className="official-more"><button type="button" className="outline" onClick={()=>setLimit(nextOfficialUpdateLimit(limit,updates.length))}>{limit<updates.length?'Show more':'Show less'}</button></div>}</section>;
+ function requestClose(){if(busy)return;if(dirty){setConfirmDiscard(true);return}onDismiss()}
+ return <><dialog ref={ref} className="account-dialog savings-dialog bill-entry-dialog" id="bill-entry-dialog" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===e.currentTarget)requestClose()}}><header className="bill-dialog-header"><div className="savings-dialog-head"><div><h2 id={titleId}>{editing?'Edit bill':'Add new bill'}</h2><p className="muted">Enter the bill details or import a PDF for review.</p></div><button type="button" className="account-close" autoFocus disabled={busy} onClick={requestClose} aria-label="Close bill entry"><CloseIcon/></button></div>{status&&<p className="bill-dialog-status" role="status">{status}</p>}</header><div className="bill-dialog-content">{children}</div></dialog>
+ {confirmDiscard&&<ConfirmDialog title="Discard changes?" message="You have unsaved changes. Leaving now will discard them." confirmLabel="Discard changes" cancelLabel="Keep editing" confirmTone="danger" onCancel={()=>setConfirmDiscard(false)} onConfirm={()=>{setConfirmDiscard(false);onDismiss()}}/>}</>;
 }
 
-function Ledger({session}){
- const [data,setData]=useState(()=>cloud?empty():load()),[ready,setReady]=useState(!cloud),[needsSetup,setNeedsSetup]=useState(false),[page,setPage]=useState('Dashboard'),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
+function BillingPreferencesForm({settings,distributor,busy,onSave,onDirtyChange}){
+ const initial=React.useMemo(()=>({start:String(settings.start),distributor,energy:String(settings.energy),payout:String(settings.payout)}),[settings.start,distributor,settings.energy,settings.payout]);
+ const [form,setForm]=useState(()=>({...initial,selection:distributorSelection(distributor)}));
+ useEffect(()=>{setForm({...initial,selection:distributorSelection(initial.distributor)})},[initial]);
+ const chosenDistributor=selectedDistributor(form.selection);
+ const isDirty=form.start!==initial.start||chosenDistributor!==initial.distributor||form.energy!==initial.energy||form.payout!==initial.payout;
+ useEffect(()=>{onDirtyChange?.(isDirty);return()=>onDirtyChange?.(false)},[isDirty,onDirtyChange]);
+ useEffect(()=>{if(!isDirty)return;const onUnload=e=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',onUnload);return()=>window.removeEventListener('beforeunload',onUnload)},[isDirty]);
+ async function submit(e){
+  e.preventDefault();
+  if(busy)return;
+  if(!chosenDistributor||chosenDistributor.length>120)return;
+  if(await onSave({start:Number(form.start),distributor:chosenDistributor,energy:Number(form.energy),payout:Number(form.payout)})){
+   onDirtyChange?.(false);
+  }
+ }
+ return <section className="panel"><h2>Billing preferences</h2><form onSubmit={submit}><div className="grid"><div className="dropdown-field"><span>Annual cycle starts</span><Dropdown name="start" label="Annual cycle starts" value={Number(form.start)} onChange={v=>setForm(f=>({...f,start:String(v)}))} options={monthNames.map((m,i)=>({value:i+1,label:m}))}/></div><DistributorPicker name="distributor" selection={form.selection} onChange={selection=>setForm(f=>({...f,selection}))} disabled={busy}/><label>Estimated energy rate (₹/kWh)<input name="energy" type="number" min="0" step=".01" required value={form.energy} onChange={e=>setForm(f=>({...f,energy:e.target.value}))} disabled={busy}/></label><label>Illustrative settlement rate (₹/kWh)<input name="payout" type="number" min="0" step=".01" required value={form.payout} onChange={e=>setForm(f=>({...f,payout:e.target.value}))} disabled={busy}/></label></div><button disabled={busy||!chosenDistributor} aria-busy={busy||undefined}>{busy?<><span className="btn-spinner" aria-hidden="true"/>Saving…</>:'Save preferences'}</button></form><p className="muted">Rates are estimates, not verified tariff slabs. Recorded actual bill amounts are never recalculated.</p></section>;
+}
+
+function Ledger({session,sessionWarning=false,onContinueSession}){
+ const toast=useToast();
+ const initialRoute=React.useMemo(()=>isAuthCallbackUrl(location.search,location.hash)?{page:'Dashboard',month:null,valid:true}:parseRoute(location.search),[]);
+ const [data,setData]=useState(()=>cloud?empty():load()),[ready,setReady]=useState(!cloud),[needsSetup,setNeedsSetup]=useState(false),[page,setPage]=useState(initialRoute.page),[status,setStatus]=useState(''),[loadError,setLoadError]=useState(''),[busy,setBusy]=useState(false);
+ const [loadAttempt,setLoadAttempt]=useState(0);
+ const [saveError,setSaveError]=useState(null); // { message, retry }
+ const [pendingNav,setPendingNav]=useState(null);
+ const [dirtyPrefs,setDirtyPrefs]=useState(false),[dirtyTariff,setDirtyTariff]=useState(false),[dirtyAccount,setDirtyAccount]=useState(false);
+ const [highlightedMonth,setHighlightedMonth]=useState(null);
+ const [dupInfo,setDupInfo]=useState(null);
+ const [confirmReplace,setConfirmReplace]=useState(null);
  const [mobileNavOpen,setMobileNavOpen]=useState(false);const mobileMenuButton=React.useRef(null);const mobileNavPanel=React.useRef(null);
+ const connectivity=useConnectivity({onReconnect:()=>toast.info('Back online.',{duration:2800})});
  const previousNav=React.useRef({page,mobileNavOpen});
  React.useLayoutEffect(()=>{
   const previous=previousNav.current;
@@ -493,21 +619,136 @@ function Ledger({session}){
   return ()=>{observer.disconnect();if(closing){clearTimeout(timer);finish()}};
  },[page,mobileNavOpen,ready,needsSetup]);
  const [billEntryOpen,setBillEntryOpen]=useState(false),[billEntryEditing,setBillEntryEditing]=useState(false);const billEntryButton=React.useRef(null),billEntryDialog=React.useRef(null),billEntryOrigin=React.useRef(null),accountOrigin=React.useRef(null),billSummaryOrigin=React.useRef(null),provisionalOrigin=React.useRef(null);
+ const [draftBaseline,setDraftBaseline]=useState(()=>draftFor(currentMonth));
+ const [draft,setDraft]=useState(()=>draftFor(currentMonth));
+ const [selectedMonth,setSelectedMonth]=useState(initialRoute.month);
+ const [pdfReview,setPdfReview]=useState(null);const [provisionalMonth,setProvisionalMonth]=useState(null);const [accountOpen,setAccountOpen]=useState(false);const [billSummary,setBillSummary]=useState(null);const [selectedAlert,setSelectedAlert]=useState(null);
+ const [range,setRange]=useState('Full cycle');const pdfInput=React.useRef(null);
+ const [cycleOffset,setCycleOffset]=useState(0);
+ const routeSyncedRef=React.useRef(false);
+ const isFromPopstateRef=React.useRef(false);
+
+ const billEntryDirty=billEntryOpen&&(JSON.stringify(draft)!==JSON.stringify(draftBaseline)||!!pdfReview);
+ const anyPageFormDirty=(page==='Settings'&&(dirtyPrefs||dirtyTariff));
+
+ useEffect(()=>{if(!billEntryDirty)return;const onUnload=e=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',onUnload);return()=>window.removeEventListener('beforeunload',onUnload)},[billEntryDirty]);
+
  React.useLayoutEffect(()=>{window.scrollTo(0,0)},[page]);
  function rememberEditor(opener=document.activeElement,event=null){const table=document.querySelector('.records-scroll');const dialogOrigin=captureDialogOrigin(opener,event);billEntryOrigin.current=page==='Monthly bills'?{focus:opener,dialogOrigin,x:window.scrollX,y:window.scrollY,tableX:table?.scrollLeft??0,restoreScroll:true}:{focus:opener,dialogOrigin,restoreScroll:false}}
  function restoreEditor(){const origin=billEntryOrigin.current;billEntryOrigin.current=null;requestAnimationFrame(()=>{const target=origin?.focus?.isConnected?origin.focus:billEntryButton.current;target?.focus({preventScroll:true});if(origin?.restoreScroll){const table=document.querySelector('.records-scroll');if(table)table.scrollLeft=origin.tableX;window.scrollTo(origin.x,origin.y)}})}
  useEffect(()=>{setMobileNavOpen(false);if(page!=='Monthly bills')setBillEntryOpen(false)},[page]);
  useEffect(()=>{if(!mobileNavOpen)return;const mq=window.matchMedia('(max-width:900px)');if(!mq.matches){setMobileNavOpen(false);return}const panel=mobileNavPanel.current;panel?.querySelector('button')?.focus();const oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';const close=()=>{setMobileNavOpen(false);mobileMenuButton.current?.focus()};const resize=()=>{if(!mq.matches)setMobileNavOpen(false)};function key(e){if(e.key==='Escape'){e.preventDefault();close()}else if(e.key==='Tab'){const items=[mobileMenuButton.current,...(panel?.querySelectorAll('button:not(:disabled),a[href]')||[])].filter(Boolean);if(!items.length)return;const i=items.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();items.at(-1).focus()}else if(!e.shiftKey&&(i===items.length-1||i<0)){e.preventDefault();items[0].focus()}}}document.addEventListener('keydown',key);mq.addEventListener('change',resize);return()=>{document.body.style.overflow=oldOverflow;document.removeEventListener('keydown',key);mq.removeEventListener('change',resize)}},[mobileNavOpen]);
- const [pdfReview,setPdfReview]=useState(null);const [provisionalMonth,setProvisionalMonth]=useState(null);const [accountOpen,setAccountOpen]=useState(false);const [billSummary,setBillSummary]=useState(null);const [selectedAlert,setSelectedAlert]=useState(null);
- useEffect(()=>{if(status!=='Saved successfully')return;const timer=setTimeout(()=>setStatus(current=>current==='Saved successfully'?'':current),3000);return()=>clearTimeout(timer)},[status]);const [range,setRange]=useState('Full cycle');const pdfInput=React.useRef(null);
- const [cycleOffset,setCycleOffset]=useState(0),[draft,setDraft]=useState(draftFor(currentMonth)),[selectedMonth,setSelectedMonth]=useState(null);
+ useEffect(()=>{if(status!=='Saved successfully')return;const timer=setTimeout(()=>setStatus(current=>current==='Saved successfully'?'':current),3000);return()=>clearTimeout(timer)},[status]);
  const uid=session?.user?.id;
  React.useLayoutEffect(()=>{
   applyMotion(uid,ready?data.settings.animations!==false:cachedMotion(uid),ready);
   return ()=>{delete document.documentElement.dataset.motion};
  },[uid,ready,data.settings.animations]);
- useEffect(()=>{if(!cloud)return;let active=true;setReady(false);if(!uid){setData(empty());return}cloud.from('solar_ledgers').select('payload').eq('user_id',uid).maybeSingle().then(({data,error})=>{if(!active)return;if(error){setStatus(error.message);return}try{setData(data?validate(data.payload):empty());setNeedsSetup(!data);setReady(true)}catch(e){setStatus(e.message)}}).catch(()=>{if(active)setStatus('Check your connection and try again.')});return()=>{active=false}},[uid]);
- async function save(next){if(busy)return false;setBusy(true);try{validate(next);if(cloud){if(!uid||!ready)throw Error('Sign in and load records first');const {error}=await cloud.from('solar_ledgers').upsert({user_id:uid,payload:next,updated_at:new Date().toISOString()});if(error)throw error}else localStorage.setItem(key,JSON.stringify(next));setData(next);setStatus('Saved successfully');return true}catch(e){setStatus('Not saved: '+e.message);return false}finally{setBusy(false)}}
+
+ useEffect(()=>{
+  if(!cloud)return;
+  let active=true;
+  setReady(false);setLoadError('');
+  if(!uid){setData(empty());return}
+  cloud.from('solar_ledgers').select('payload').eq('user_id',uid).maybeSingle()
+   .then(({data:row,error})=>{
+    if(!active)return;
+    if(error){
+     const classified=classifyError(error);
+     if(classified.kind==='network')connectivity.reportNetworkFailure();
+     setLoadError(classified.message);
+     return;
+    }
+    connectivity.reportServerSuccess();
+    try{
+     const parsed=row?validate(row.payload):empty();
+     setData(parsed);setNeedsSetup(!row);setReady(true);
+     // Restore cycle for bookmarked ?tab=bills&month=YYYY-MM once user settings load.
+     if(initialRoute.month){
+      const targetYear=cycleYearForMonth(initialRoute.month,parsed.settings.start);
+      const nowToday=localDate();
+      const curCycle=Number(nowToday.slice(0,4))-(Number(nowToday.slice(5,7))<parsed.settings.start?1:0);
+      if(targetYear!==null)setCycleOffset(Math.max(0,Math.min(2,curCycle-targetYear)));
+     }
+    }catch{
+     setLoadError('Could not read your saved workspace data. Please try again.');
+    }
+   })
+   .catch(err=>{
+    if(!active)return;
+    const classified=classifyError(err);
+    if(classified.kind==='network')connectivity.reportNetworkFailure();
+    setLoadError(classified.message);
+   });
+  return()=>{active=false};
+ },[uid,loadAttempt]);
+
+ // Sync browser URL parameters cleanly without duplicate history entries or clobbering auth callbacks.
+ useEffect(()=>{
+  if(!ready||needsSetup)return;
+  if(isAuthCallbackUrl(location.search,location.hash))return;
+  const targetSearch=buildRouteSearch(page,selectedMonth,location.search);
+  if(location.search===targetSearch){routeSyncedRef.current=true;return}
+  if(isFromPopstateRef.current){isFromPopstateRef.current=false;routeSyncedRef.current=true;return}
+  if(!routeSyncedRef.current){
+   history.replaceState(null,'',location.pathname+targetSearch);
+   routeSyncedRef.current=true;
+  }else{
+   history.pushState(null,'',location.pathname+targetSearch);
+  }
+ },[page,selectedMonth,ready,needsSetup]);
+
+ // Respond naturally to browser Back and Forward navigation.
+ useEffect(()=>{
+  const onPop=()=>{
+   if(isAuthCallbackUrl(location.search,location.hash))return;
+   const r=parseRoute(location.search);
+   isFromPopstateRef.current=true;
+   setPage(r.page);
+   if(r.month){
+    setSelectedMonth(r.month);
+    const ty=cycleYearForMonth(r.month,data.settings.start);
+    const curCy=Number(localDate().slice(0,4))-(Number(localDate().slice(5,7))<data.settings.start?1:0);
+    if(ty!==null)setCycleOffset(Math.max(0,Math.min(2,curCy-ty)));
+   }else if(r.page!=='Month dashboard'){
+    setSelectedMonth(null);
+   }
+  };
+  window.addEventListener('popstate',onPop);
+  return()=>window.removeEventListener('popstate',onPop);
+ },[data.settings.start]);
+
+ async function save(next,toastMsg='Saved successfully.'){
+  if(busy)return false;
+  if(connectivity.offline){
+   setSaveError({message:'You’re offline. Changes cannot be saved until your connection returns.',retry:()=>save(next,toastMsg)});
+   toast.warning('You’re offline. Changes cannot be saved yet.');
+   return false;
+  }
+  setBusy(true);setSaveError(null);
+  try{
+   validate(next);
+   if(cloud){
+    if(!uid||!ready)throw Error('Sign in and load records first');
+    const {error}=await cloud.from('solar_ledgers').upsert({user_id:uid,payload:next,updated_at:new Date().toISOString()});
+    if(error)throw error;
+    connectivity.reportServerSuccess();
+   }else{
+    localStorage.setItem(key,JSON.stringify(next));
+   }
+   setData(next);setStatus('Saved successfully');
+   if(toastMsg)toast.success(toastMsg);
+   return true;
+  }catch(e){
+   const classified=classifyError(e);
+   if(classified.kind==='network')connectivity.reportNetworkFailure();
+   setStatus(classified.message);
+   if(classified.retryable)setSaveError({message:classified.message,retry:()=>save(next,toastMsg)});
+   toast.error(classified.message);
+   return false;
+  }finally{setBusy(false)}
+ }
+
  async function completeSetup(preferences){
   if(!cloud||!uid||!ready||!needsSetup||busy)return;
   setBusy(true);setStatus('');
@@ -517,9 +758,12 @@ function Ledger({session}){
    if(error&&error.code!=='23505')throw error;
    if(error){const {data:existing,error:readError}=await cloud.from('solar_ledgers').select('payload').eq('user_id',uid).single();if(readError)throw readError;setData(validate(existing.payload))}
    else setData(next);
+   connectivity.reportServerSuccess();
    setNeedsSetup(false);setCycleOffset(0);setPage('Dashboard');
-  }catch(e){setStatus('Could not save your preferences: '+e.message)}finally{setBusy(false)}
+   toast.success('Workspace ready.');
+  }catch(e){setStatus(classifyError(e).message)}finally{setBusy(false)}
  }
+
  const distributor=data.settings.distributor||'PuVVNL';
  const customRates=data.settings.tariffOverride;const activeTariff=customRates??defaultTariff;const showSavings=!!customRates||isPuvvnl(distributor);
  const today=localDate();
@@ -531,40 +775,182 @@ function Ledger({session}){
  const totals=rows.reduce((a,b)=>{const c=calculate(b,data.settings);return {imp:a.imp+num(b.import),exp:a.exp+num(b.export),billable:a.billable+c.billable,amount:a.amount+num(b.amount),estimate:a.estimate+c.estimate}},{imp:0,exp:0,billable:0,amount:0,estimate:0});
  const partial=rows.filter(b=>b.provisional), hasPartial=partial.length>0;const latestOfficial=rows.filter(b=>!b.provisional).at(-1);const last=rows.at(-1), surplus=last?(last.closing===''||last.closing==null?calculate(last).closing:num(last.closing)):0;
  function previous(b){const d=new Date(b.month+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);return all.find(x=>x.month===d.toISOString().slice(0,7))}
- function edit(b,opener,event){if(b.provisional){rememberEditor(opener,event);provisionalOrigin.current=captureDialogOrigin(opener||document.activeElement,event);setProvisionalMonth(b.month);setPage('Monthly bills');return}rememberEditor(opener,event);setBillEntryOpen(true);setBillEntryEditing(true);setStatus('');setPdfReview(null);setDraft({...draftFor(b.month),...b});setPage('Monthly bills');if(page==='Month dashboard')window.scrollTo(0,0)}
+
+ function navigateTo(target){
+  if(target===page)return;
+  if(anyPageFormDirty){setPendingNav(target);return}
+  if(target==='Monthly bills'&&page!=='Monthly bills')setBillEntryOpen(false);
+  if(target!=='Month dashboard')setSelectedMonth(null);
+  setPage(target);setMobileNavOpen(false);
+  if(mobileNavOpen)mobileMenuButton.current?.focus({preventScroll:true});
+  window.scrollTo(0,0);
+ }
+
+ function edit(b,opener,event){
+  if(b.provisional){rememberEditor(opener,event);provisionalOrigin.current=captureDialogOrigin(opener||document.activeElement,event);setProvisionalMonth(b.month);setPage('Monthly bills');return}
+  const nextDraft={...draftFor(b.month),...b};
+  rememberEditor(opener,event);setBillEntryOpen(true);setBillEntryEditing(true);setStatus('');setPdfReview(null);setDupInfo(null);setDraft(nextDraft);setDraftBaseline(nextDraft);setPage('Monthly bills');if(page==='Month dashboard')window.scrollTo(0,0);
+ }
+ function reviewBillInRecords(b){
+  if(!b)return;
+  const targetYear=cycleYearForMonth(b.month,data.settings.start);
+  if(targetYear!==null)setCycleOffset(Math.max(0,Math.min(2,currentCycleYear-targetYear)));
+  setPage('Monthly bills');
+  setHighlightedMonth(b.month);
+ }
  function viewMonth(b){if(!b)return;setSelectedMonth(b.month);setPage('Month dashboard');window.scrollTo(0,0)}
- function backToRecords(){setBillEntryOpen(false);setPage('Monthly bills');requestAnimationFrame(()=>document.querySelector('.monthly-records')?.scrollIntoView({block:'start'}))}
- async function submit(e){e.preventDefault();const b={...draft};for(const k of ['importPrevious','importCurrent','exportPrevious','exportCurrent'])if(b[k]!=null&&b[k]!==''){if(energyReading(b[k])===null){setStatus('Meter readings must be non-negative.');return}b[k]=Number(b[k])}const existing=all.find(x=>x.month===b.month);if(existing?.provisional&&!pdfReview){setStatus('Upload the final PDF to replace provisional readings.');return}if(existing?.provisional&&pdfReview){if(!pdfReview.values.periodEnd||pdfReview.values.periodEnd<existing.readingDate){setStatus('Final bill must cover the provisional reading date.');return}if(energyReading(b.generation)===null||!confirm('Confirm the solar generation covers the final bill period, not just the provisional date.'))return;delete b.provisional;delete b.readingDate}if(b.generation!==''&&b.generation!=null)b.generation=Number(b.generation);for(const [k] of fields)if(b[k]!=='')b[k]=Number(b[k]);if(all.some(x=>x.month===b.month)&&!confirm('Replace this month’s existing record?'))return;if(await save({...data,bills:[...all.filter(x=>x.month!==b.month),b]})){await closeDialog(billEntryDialog.current,billEntryOrigin.current?.dialogOrigin);setBillEntryOpen(false);setPdfReview(null);restoreEditor();setYear(Number(b.month.slice(0,4))-(Number(b.month.slice(5))<data.settings.start?1:0))}}
- async function pdf(e){const file=e.target.files?.[0];if(!file)return;setBillEntryOpen(true);setBusy(true);setPdfReview(null);setStatus('Reading meter rows and bill details…');try{const result=parseBillPages(await readBillPdfPages(file));const extracted=result.values;const month=extracted.month||'';setDraft({...draftFor(month),...extracted,generation:all.find(b=>b.month===month)?.generation??''});setPdfReview({...result,filename:file.name});setPage('Monthly bills');if(month){const y=Number(month.slice(0,4))-(Number(month.slice(5))<data.settings.start?1:0);setYear(y)}setStatus(result.missing.length?'PDF read partially. Fill the missing fields and verify before saving.':'PDF fields extracted. Review the values and save the bill.')}catch(err){setStatus('PDF could not be read: '+err.message)}finally{setBusy(false);e.target.value=''}}
- function backup(){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='electricity-bill-tracker-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
- async function restore(e){const file=e.target.files?.[0];if(!file)return;try{const imported=validate(JSON.parse(await file.text()));const next={...imported,settings:{...data.settings,...imported.settings}};if(confirm('Replace all current records and settings with this backup?'))await save(next)}catch(err){setStatus(err.message)}finally{e.target.value=''}}
- if(cloud&&!ready&&!status)return <DashboardSkeleton signOut={()=>cloud.auth.signOut()}/>;
- if(cloud&&!ready)return <main className="login"><section className="panel"><div className="brand">Electricity Bill Tracker</div><h1>Could not load your dashboard</h1><p role="alert">{status}</p><button onClick={()=>window.location.reload()}>Retry</button> <button onClick={()=>cloud.auth.signOut()}>Sign out</button></section></main>;
+ function backToRecords(){setBillEntryOpen(false);setSelectedMonth(null);setPage('Monthly bills');requestAnimationFrame(()=>document.querySelector('.monthly-records')?.scrollIntoView({block:'start'}))}
+
+ async function finalizeSaveBill(b,isUpdate){
+  const ok=await save({...data,bills:[...all.filter(x=>x.month!==b.month),b]},isUpdate?'Bill updated successfully.':'Bill saved successfully.');
+  if(ok){
+   await closeDialog(billEntryDialog.current,billEntryOrigin.current?.dialogOrigin);
+   setBillEntryOpen(false);setPdfReview(null);setDupInfo(null);setConfirmReplace(null);restoreEditor();
+   setYear(Number(b.month.slice(0,4))-(Number(b.month.slice(5))<data.settings.start?1:0));
+  }
+ }
+
+ async function submit(e){
+  e.preventDefault();
+  const b={...draft};
+  for(const k of ['importPrevious','importCurrent','exportPrevious','exportCurrent']){
+   if(b[k]!=null&&b[k]!==''){
+    if(energyReading(b[k])===null){setStatus('Meter readings must be non-negative.');return}
+    b[k]=Number(b[k]);
+   }
+  }
+  const existing=all.find(x=>x.month===b.month);
+  if(existing?.provisional&&!pdfReview){setStatus('Upload the final PDF to replace provisional readings.');return}
+  if(existing?.provisional&&pdfReview){
+   if(!pdfReview.values.periodEnd||pdfReview.values.periodEnd<existing.readingDate){setStatus('Final bill must cover the provisional reading date.');return}
+   if(energyReading(b.generation)===null){setStatus('Enter solar generation covering the final bill period before replacing provisional readings.');return}
+   delete b.provisional;delete b.readingDate;
+  }
+  if(b.generation!==''&&b.generation!=null)b.generation=Number(b.generation);
+  for(const [k] of fields)if(b[k]!=='')b[k]=Number(b[k]);
+  if(existing&&!confirmReplace){
+   setConfirmReplace({bill:b,existing});
+   return;
+  }
+  await finalizeSaveBill(b,!!existing);
+ }
+
+ async function pdf(e){
+  const file=e.target.files?.[0];if(!file)return;
+  setBillEntryOpen(true);setBusy(true);setPdfReview(null);setDupInfo(null);setStatus('Reading meter rows and bill details…');
+  try{
+   const result=parseBillPages(await readBillPdfPages(file));
+   const extracted=result.values;
+   const month=extracted.month||'';
+   const existing=all.find(b=>b.month===month)||null;
+   const candidate={...draftFor(month),...extracted};
+   const merged=mergePreservingOptional(existing,candidate,false);
+   setDraft(merged);
+   setDraftBaseline(draftFor(month));
+   setPdfReview({...result,filename:file.name});
+   const dup=detectDuplicateBill(extracted,all);
+   setDupInfo(dup.duplicate?dup:null);
+   setPage('Monthly bills');
+   if(month){const y=cycleYearForMonth(month,data.settings.start);if(y!==null)setYear(y)}
+   setStatus(dup.duplicate?'Possible duplicate detected. Review before saving.':result.missing.length?'PDF read partially. Fill the missing fields and verify before saving.':'PDF fields extracted. Review the values and save the bill.');
+  }catch(err){
+   const msg=classifyError(err).kind==='network'?'Could not load PDF reader. Check your connection and try again.':'PDF could not be read: '+err.message;
+   setStatus(msg);toast.error(msg);
+  }finally{setBusy(false);e.target.value=''}
+ }
+
+ function backup(){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='electricity-bill-tracker-backup.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  toast.success('Report downloaded.');
+ }
+ async function restore(e){
+  const file=e.target.files?.[0];if(!file)return;
+  try{
+   const imported=validate(JSON.parse(await file.text()));
+   const next={...imported,settings:{...data.settings,...imported.settings}};
+   if(confirm('Replace all current records and settings with this backup?'))await save(next,'Backup restored successfully.');
+  }catch(err){toast.error(classifyError(err).message)}finally{e.target.value=''}
+ }
+
+ if(cloud&&!ready&&!loadError)return <DashboardSkeleton signOut={()=>cloud.auth.signOut()}/>;
+ if(cloud&&!ready)return <main className="login"><section className="panel"><div className="brand">Electricity Bill Tracker</div><h1>Could not load your dashboard</h1><p role="alert">{loadError}</p><button onClick={()=>setLoadAttempt(n=>n+1)}>Retry</button> <button className="outline" onClick={()=>cloud.auth.signOut()}>Sign out</button></section></main>;
  if(cloud&&needsSetup)return <SetupScreen onSave={completeSetup} busy={busy} status={status}/>;
+
  const alerts=rows.flatMap(b=>{const prior=previous(b);return warnings(b,prior).map(w=>({month:b.month,bill:b,prior,message:w}))});
+ const missingReminders=missingBillMonths(months,all,today);
+ const totalAlertBadge=alerts.length+missingReminders.length;
  const nav=[['Dashboard','Dashboard','dashboard'],['Monthly bills','Monthly bills','file'],['Comparison','Bill comparison','compare'],['Alerts','Alerts','bell'],['Settings','Preferences','settings'],['Utility updates','Official updates','book']];
  const selectedBill=rows.find(b=>b.month===selectedMonth);
-  const consumption=consumptionSummary(rows);
+ const consumption=consumptionSummary(rows);
  const savings=solarSavingsSummary(rows,activeTariff);
+ const mom=momComparison(rows,all);
+ const currentProvisional=rows.find(b=>b.month===currentMonth&&b.provisional)||partial.at(-1)||null;
+ const projection=currentProvisional&&!rows.some(b=>b.month===currentProvisional.month&&!b.provisional)?projectedMonthEndConsumption(currentProvisional,previous(currentProvisional)):null;
  const cards=[{title:'Total import',value:totals.imp,desc:'From the grid',icon:'import',tone:'green',color:'#377d60',series:rows.map(b=>num(b.import))},{title:'Total export',value:totals.exp,desc:'Sent to the grid',icon:'export',tone:'gold',color:'#d69b39',series:rows.map(b=>num(b.export))},{title:'Net usage',value:round(totals.imp-totals.exp),desc:'Import minus export',icon:'compare',tone:'blue',color:'#5b87ad',series:rows.map(b=>calculate(b).net)},{title:'Surplus balance',value:surplus,desc:'Carried forward',icon:'layers',tone:'purple',color:'#9b82b7',series:rows.map(b=>b.closing===''||b.closing==null?calculate(b).closing:num(b.closing))}];
  const cycleLabel=label(months[0]).replace(monthNames[data.settings.start-1],monthNames[data.settings.start-1].slice(0,3))+' – '+label(months[11]).replace(monthNames[Number(months[11].slice(5))-1],monthNames[Number(months[11].slice(5))-1].slice(0,3));
- const addBill=(opener,event)=>{if(busy)return;rememberEditor(opener||event?.currentTarget||document.activeElement,event);setBillEntryOpen(true);setBillEntryEditing(false);setStatus('');setPdfReview(null);setDraft(draftFor(currentMonth));setPage('Monthly bills')};const cancelBill=async()=>{if(busy)return;await closeDialog(billEntryDialog.current,billEntryOrigin.current?.dialogOrigin);setBillEntryOpen(false);setStatus('');setPdfReview(null);setDraft(draftFor(currentMonth));restoreEditor()};
+ const addBill=(opener,event,monthOverride=null)=>{if(busy)return;const targetMonth=monthOverride||currentMonth;const fresh=draftFor(targetMonth);rememberEditor(opener||event?.currentTarget||document.activeElement,event);setBillEntryOpen(true);setBillEntryEditing(false);setStatus('');setPdfReview(null);setDupInfo(null);setDraft(fresh);setDraftBaseline(fresh);setPage('Monthly bills')};
+ const cancelBill=async()=>{if(busy)return;await closeDialog(billEntryDialog.current,billEntryOrigin.current?.dialogOrigin);setBillEntryOpen(false);setStatus('');setPdfReview(null);setDupInfo(null);const fresh=draftFor(currentMonth);setDraft(fresh);setDraftBaseline(fresh);restoreEditor()};
+ const formatMomVal=(m,v)=>v===null?'—':m.unit==='₹'?money(v):units(v)+' kWh';
+ const formatMomPct=(m)=>{if(m.percent===null)return m.unavailableReason==='zero-previous'?'Prev. was 0':'—';if(m.percent===0)return '0% vs '+mom.previousLabel;return (m.percent>0?'↑ ':'↓ ')+Math.abs(m.percent).toLocaleString('en-IN',{maximumFractionDigits:1})+'% vs '+mom.previousLabel};
 
- return <div className="shell"><aside className={mobileNavOpen?"mobile-nav-open":""} onKeyDown={e=>{if(e.key==="Escape"&&mobileNavOpen){setMobileNavOpen(false);mobileMenuButton.current?.focus()}}}><div className="brand-row"><div className="brand-icon"><img src="/meter-logo.svg" alt="" aria-hidden="true"/></div><div><div className="brand"><span>Electricity</span>{' '}<span>Bill Tracker</span></div></div><div className="cycle-control mobile-header-cycle"><div className="cycle-group"><button className="outline" aria-label="Previous annual cycle" disabled={year===currentCycleYear-2} onClick={()=>setYear(y=>y-1)}>‹</button><Dropdown className="cycle-dropdown" label="Annual cycle" value={year} onChange={setYear} options={availableCycleYears.map(y=>{const m=cycleMonths(y,data.settings.start);return {value:y,label:monthNames[Number(m[0].slice(5))-1].slice(0,3)+' '+m[0].slice(0,4)+' – '+monthNames[Number(m[11].slice(5))-1].slice(0,3)+' '+m[11].slice(0,4)}})}/><button className="outline" aria-label="Next annual cycle" disabled={year===currentCycleYear} onClick={()=>setYear(y=>y+1)}>›</button></div></div><button ref={mobileMenuButton} type="button" className="outline mobile-menu-toggle" aria-expanded={mobileNavOpen} aria-controls="ledger-mobile-panel" aria-label={mobileNavOpen?"Close navigation":"Open navigation"} onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={mobileNavOpen?"M6 6l12 12M18 6L6 18":"M4 6h16M4 12h16M4 18h16"}/></svg></button></div>{mobileNavOpen&&<div className="mobile-nav-backdrop" aria-hidden="true" onClick={()=>{setMobileNavOpen(false);mobileMenuButton.current?.focus()}}/>}<div className="ledger-nav-panel" id="ledger-mobile-panel" ref={mobileNavPanel}><nav id="ledger-navigation" aria-label="Main navigation">{nav.map(([n,title,icon],i)=><React.Fragment key={n}>{(i===0||i===4)&&<div className="nav-heading">{i===0?'Workspace':'Management'}</div>}<button className={page===n||(n==='Monthly bills'&&page==='Month dashboard')?'active':''} aria-current={page===n||(n==="Monthly bills"&&page==="Month dashboard")?"page":undefined} onClick={()=>{if(n==='Monthly bills'&&page!=='Monthly bills')setBillEntryOpen(false);setPage(n);setMobileNavOpen(false);if(mobileNavOpen)mobileMenuButton.current?.focus({preventScroll:true});window.scrollTo(0,0)}}><Icon name={icon}/><span>{title}</span>{n==='Alerts'&&alerts.length>0&&<b className="alert-count">{alerts.length}</b>}</button></React.Fragment>)}</nav><div className="storage" id="ledger-storage"><div className="utility-card"><div className="icon-box green"><Icon name="bolt"/></div><div><b>{distributor}</b><small>Distribution utility</small></div></div>{cloud&&session?<button type="button" className="profile profile-button" onClick={e=>{accountOrigin.current=captureDialogOrigin(e.currentTarget,e);setMobileNavOpen(false);setAccountOpen(true)}} aria-haspopup="dialog" aria-label="Open account settings"><div className="avatar">{initials(displayName(session.user)||'Personal workspace')}</div><div className="profile-copy"><b>{displayName(session.user)||'Personal workspace'}</b><small>{displayName(session.user)?'Private cloud storage':'Set your display name'}</small></div><Icon name="settings" size={17}/></button>:<div className="profile"><div className="avatar">EBT</div><div><b>Personal workspace</b><small>Local storage</small></div></div>}{cloud&&<button className="signout" onClick={()=>cloud.auth.signOut()}>Sign out</button>}</div></div></aside><div className="workspace"><header className={'topbar'+(page==='Dashboard'?' dashboard-topbar':page==='Monthly bills'?' monthly-bills-topbar':'')}><div className="breadcrumbs"><b>{page==='Month dashboard'?(selectedBill?marked(selectedBill)+' dashboard':'Monthly dashboard'):nav.find(x=>x[0]===page)?.[1]||page}</b></div><div className="toolbar"><div className="cycle-control"><div className="cycle-group"><button className="outline" aria-label="Previous annual cycle" disabled={year===currentCycleYear-2} onClick={()=>setYear(y=>y-1)}><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none"><path d="m12.5 5-5 5 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></button><Dropdown className="cycle-dropdown" label="Annual cycle" icon="calendar" value={year} onChange={setYear} options={availableCycleYears.map(y=>{const m=cycleMonths(y,data.settings.start);return {value:y,label:monthNames[Number(m[0].slice(5))-1].slice(0,3)+' '+m[0].slice(0,4)+' – '+monthNames[Number(m[11].slice(5))-1].slice(0,3)+' '+m[11].slice(0,4)}})}/><button className="outline" aria-label="Next annual cycle" disabled={year===currentCycleYear} onClick={()=>setYear(y=>y+1)}><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none"><path d="m7.5 5 5 5-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div></div>{(page==='Monthly bills'||page==='Settings')&&<button className="outline" onClick={()=>setPage('Settings')}><Icon name="settings" size={17}/> Edit cycle</button>}{page==='Monthly bills'&&<><button className="outline" disabled={busy} onClick={e=>{addBill(e.currentTarget,e);pdfInput.current?.click()}}><Icon name="upload" size={17}/> Upload PDF</button><input ref={pdfInput} hidden type="file" accept="application/pdf" onChange={pdf}/><button onClick={e=>addBill(e.currentTarget,e)}><Icon name="plus" size={17}/> Add bill</button></>}</div></header><main className="content">{!billEntryOpen&&<div aria-live="polite" className={'status'+(status?' visible':'')+(status==='Saved successfully'?' success-toast':'')}>{status}</div>}
- <div className="page-motion" key={page}>{page==='Dashboard'&&<><section className="hero"><HeroArt/><div className="hero-copy"><div className="eyebrow"><Icon name="sun" size={18}/> SOLAR NET METERING</div><h1>Energy overview</h1><p>Your {distributor} solar connection at a glance.</p><div className="hero-tags"><span><Icon name="bolt" size={15}/> {units(data.settings.solarCapacity??defaultInstallation.solarCapacity)} kW connection</span><span><Icon name="pin" size={15}/> {data.settings.location??defaultInstallation.location}</span></div></div></section><div className="section-heading"><h2>Energy snapshot</h2><span>{rows.length} of 12 months recorded{hasPartial?'*':''}</span></div><div className="cards" key={year+":"+data.settings.start}>{cards.map(c=><DashboardMetric key={c.title}><div className="metric-label"><span className={'icon-box '+c.tone}><Icon name={c.icon}/></span>{c.title}</div><div className="metric-value">{rows.length?units(c.value):'—'} <small>kWh{hasPartial?'*':''}</small></div><div className="metric-bottom"><span>{c.desc}</span><Spark key={cycleLabel+':'+c.title} values={c.series} color={c.color}/></div></DashboardMetric>)}</div><div className={"solar-summary-grid"+(showSavings?" has-savings":"")}><section className="panel consumption-panel"><div className="panel-heading"><div><h2>Household electricity consumption</h2><p className="muted">Calculated from grid import + solar generation − grid export</p></div><span className="icon-box green"><Icon name="bolt"/></span></div><div className="consumption-summary"><div className="consumption-total"><span>Total consumption{consumption.count<12?' (recorded months)':''}</span><strong>{consumption.total===null?'—':units(consumption.total)} <small>kWh{hasPartial?'*':''}</small></strong><p className="muted">{consumption.count} of {rows.length} saved bills included</p></div><div className="consumption-coverage"><span>Annual cycle coverage · {consumption.count}/12 months</span><CoverageProgress key={cycleLabel} count={consumption.count}/><p className="muted">{consumption.count===0?'Add solar generation to a monthly bill to calculate household consumption.':consumption.count<12?'Partial total · missing months excluded.':'All 12 months are included.'}</p></div></div><ConsumptionBreakdown months={months} rows={rows} consumption={consumption} cycleLabel={cycleLabel} onView={viewMonth}/></section>{showSavings&&<section className="panel solar-savings-panel"><div className="panel-heading"><div><h2>Estimated solar savings</h2><p className="muted">Energy charges avoided · {cycleLabel}{customRates?' · Custom tariff':''}</p></div><span className="icon-box green" aria-hidden="true">₹</span></div><div className="savings-overview"><div><span className="muted">Total energy savings</span><div className="latest-amount">{savings.total===null?'—':money(savings.total)}{hasPartial?'*':''}</div><p className="muted">{savings.count} of {rows.length} bills · {savings.count}/12 months covered</p></div><div><span className="muted">{last?marked(last)+' savings':'Latest month'}</span><div className="savings-month-value">{last&&savings.months.at(-1)?.result?money(savings.months.at(-1).result.savings):'—'}</div><p className="muted">{savings.estimated?savings.estimated+' month(s) use estimated charges.':'Reported charges where available.'}</p></div></div><SavingsBreakdown months={months} savings={savings} cycleLabel={cycleLabel} rows={rows}/></section>}</div><div className="dashboard-grid"><section className="panel energy-panel"><div className="panel-heading"><div><h2>Energy flow</h2><p className="muted">Monthly grid imports and solar exports</p></div><Dropdown className="chart-dropdown" label="Chart range" value={range} onChange={setRange} options={['Full cycle','Recorded months'].map(v=>({value:v,label:v}))}/></div><EnergyChart key={year+":"+data.settings.start+":"+range} months={months} rows={rows} range={range}/><div className="legend"><span><i/> Import</span><span><i/> Export</span><span className="no-bill-key">– No bill</span></div></section><section className="panel latest-panel"><div className="panel-heading"><div><h2>Latest bill</h2><p className="muted">{latestOfficial?marked(latestOfficial):'No final bill recorded'}</p></div><span className="icon-box green"><Icon name="file"/></span></div><div className="latest-amount">{latestOfficial&&latestOfficial.amount!==''&&latestOfficial.amount!=null?money(latestOfficial.amount):'—'}</div><p className="muted">Recorded bill amount</p><dl><div><dt>Demand charges</dt><dd>{latestOfficial?money(num(latestOfficial.demand)):'—'}</dd></div><div><dt>Subsidy</dt><dd>{latestOfficial?money(num(latestOfficial.subsidy)):'—'}</dd></div><div><dt>Estimated bill</dt><dd>{latestOfficial?money(calculate(latestOfficial,data.settings).estimate):'—'}</dd></div></dl><button className="bill-detail-button full" aria-haspopup={latestOfficial?'dialog':undefined} onClick={e=>{if(latestOfficial){billSummaryOrigin.current=captureDialogOrigin(e.currentTarget,e);setBillSummary(latestOfficial)}else setPage('Monthly bills')}}><Icon name="file" size={16}/>{latestOfficial?'View bill details':'Go to Monthly bills'}</button></section></div><section className="panel recent-bills"><div className="panel-heading"><div><h2>Recent bills</h2><p className="muted">Your latest monthly billing records</p></div><button className="outline" onClick={()=>setPage('Monthly bills')}>View all bills</button></div><div className="scroll"><table><thead><tr>{['Billing month','Import (kWh)','Export (kWh)','Net (kWh)','Consumption (kWh)','Bill amount','Bill check',''].map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{[...rows].reverse().slice(0,3).map(b=>{const issues=warnings(b,previous(b));const hasCharges=b.amount!==''&&b.amount!=null;const difference=hasCharges?Math.abs(num(b.amount)-calculate(b,data.settings).estimate):null;const match=difference!==null&&difference<=.02&&!issues.length;return <tr key={b.month}><td><span className="recent-month"><Icon name="calendar" size={15}/>{monthNames[Number(b.month.slice(5))-1].slice(0,3)} {b.month.slice(0,4)}{b.provisional?'*':''}</span></td><td>{units(b.import)}</td><td>{units(b.export)}</td><td>{units(calculate(b).net)}</td><td>{householdConsumption(b)===null?'—':units(householdConsumption(b))}</td><td className="recent-amount">{hasCharges?money(b.amount):'—'}</td><td><span className={'check-badge '+(match?'matched':difference===null&&!issues.length?'pending':'check-needed')} title={issues.join('; ')|| (difference===null?'No bill amount recorded':'Estimated vs recorded bill difference: '+money(difference))}>{b.provisional?'Provisional':match?'✓ Matched':difference===null&&!issues.length?'Not checked':'Review'}</span></td><td><button className="icon-action" aria-label={'View '+marked(b)+' bill'} aria-haspopup="dialog" onClick={e=>{billSummaryOrigin.current=captureDialogOrigin(e.currentTarget,e);setBillSummary(b)}}><Icon name="file" size={16}/></button></td></tr>})}</tbody></table>{!rows.length&&<p className="recent-empty muted">No bills in this cycle. Add your first bill to get started.</p>}</div></section>{hasPartial&&partial.map(b=><p key={b.month} className="muted monthly-provisional-note">{partialNote(b)}</p>)}</>}
- {page!=='Dashboard'&&page!=='Month dashboard'&&<div className="page-intro"><h1>{nav.find(x=>x[0]===page)?.[1]}</h1></div>}
- {page==='Month dashboard'&&(selectedBill?<MonthDashboard bill={selectedBill} rows={rows} settings={data.settings} distributor={distributor} previous={previous} onSelect={viewMonth} onBack={backToRecords} onEdit={edit} onSelectAlert={setSelectedAlert}/>:<section className="panel"><h2>Bill not available</h2><button className="outline" onClick={backToRecords}>Back to monthly bills</button></section>)}
-  {page==='Alerts'&&<section className="panel"><h2>Reconciliation alerts</h2>{alerts.length?<ul className="alerts-list">{alerts.map((a,i)=><li key={a.month+':'+a.message+':'+i}><button type="button" className="alert-row" aria-haspopup="dialog" onClick={e=>setSelectedAlert({bill:a.bill,prior:a.prior,message:a.message,origin:captureDialogOrigin(e.currentTarget,e)})}><span className="alert-row-text"><b>{label(a.month)}:</b> {a.message}</span><svg className="alert-row-chevron" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7.5 5 5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button></li>)}</ul>:<p className="muted">No detected mismatches in the selected annual cycle.</p>}</section>}
- {page==='Monthly bills'&&<><section className="panel current-readings-panel"><div className="panel-heading"><div><div className="current-readings-title"><h2>Current month readings</h2>{all.filter(b=>b.provisional).map(b=><span key={b.month} className="muted">{marked(b)}</span>)}</div><p className="muted">{all.some(b=>b.month===currentMonth&&!b.provisional)?"A final record already exists for this month.":"Track energy before the official bill arrives."}</p></div>
- <button type="button" disabled={busy||all.some(b=>b.month===currentMonth&&!b.provisional)} onClick={e=>{rememberEditor(e.currentTarget,e);provisionalOrigin.current=captureDialogOrigin(e.currentTarget,e);setProvisionalMonth(currentMonth)}}>Update readings</button></div></section>
- <section className="panel bill-entry-panel"><div className="bill-entry-heading"><div><h2>Bill entry</h2><p className="muted">Add a bill or import its PDF.</p></div><button ref={billEntryButton} type="button" aria-haspopup="dialog" aria-expanded={billEntryOpen} aria-controls={billEntryOpen?"bill-entry-dialog":undefined} disabled={busy} onClick={e=>addBill(e.currentTarget,e)}><Icon name="plus" size={17}/> Add New Bill</button></div></section>{billEntryOpen&&<BillEntryDialog dialogRef={billEntryDialog} busy={busy} status={status} editing={billEntryEditing} origin={billEntryOrigin.current?.dialogOrigin} onDismiss={cancelBill}><div className="bill-entry-fields"><label className="upload">Import PDF (review required)<input type="file" accept="application/pdf" disabled={busy} onChange={pdf}/></label>{pdfReview&&<div className="pdf-review" style={{background:'#f0f7f0',border:'1px solid #c9dfcc',borderRadius:12,padding:16,margin:'16px 0'}}><h3>PDF extraction review · {pdfReview.filename}</h3><p><b>{9-pdfReview.missing.length} of 9</b> main fields detected. Nothing is saved until you confirm.</p>{pdfReview.values.periodStart&&<p>Meter period: <b>{pdfReview.values.periodStart} → {pdfReview.values.periodEnd}</b>{pdfReview.values.issueMonth&&<> · Printed bill month: <b>{pdfReview.values.issueMonth}</b></>}</p>}{pdfReview.missing.length>0&&<p className="warning">Missing: {pdfReview.missing.map(k=>k==='month'?'Consumption month':fields.find(f=>f[0]===k)?.[1]||k).join(', ')}</p>}{pdfReview.issues.map((msg,i)=><p key={i} className="warning">{msg}</p>)}<div className="grid">{[['energyCharges','Energy charges (₹)'],['electricityDuty','Electricity duty (₹)'],['fppa','FPPA adjustment (₹)'],['miscCharges','Miscellaneous charges (₹)'],['progressiveSubsidy','Progressive subsidy (₹; informational)'],['connectionType','Connection type'],['arrears','Previous dues (₹)'],['payable','Total payable (₹)'],['netBilled','Reported net billed units (kWh)'],['billedDemand','Billed demand (kW)'],['powerFactor','Power factor']].filter(([k])=>pdfReview.values[k]!==undefined).map(([k,t])=><div key={k}><small className="muted">{t}</small><div><b>{pdfReview.values[k]}</b></div></div>)}</div><p className="muted">KWH and KWHE consumption are taken from the meter table, not the six-month history. The current bill amount excludes previous dues. Check the draft against the PDF.</p></div>}<form onSubmit={submit}><fieldset className="bill-dialog-fieldset" disabled={busy}><div className="grid"><label>Bill month<input type="month" required value={draft.month} onChange={e=>setDraft({...draft,month:e.target.value})}/></label>{fields.map(([k,t])=><label key={k}>{t}<input type="number" step="0.01" required={['import','export','opening'].includes(k)||!!pdfReview} value={draft[k]} onChange={e=>setDraft({...draft,[k]:e.target.value})}/></label>)}{[['importPrevious','Opening import meter reading'],['importCurrent','Closing import meter reading'],['exportPrevious','Opening export meter reading'],['exportCurrent','Closing export meter reading']].map(([k,t])=><label key={k}>{t} <span className="optional-label">Optional</span><input type="number" min="0" step="any" value={draft[k]??''} onChange={e=>setDraft({...draft,[k]:e.target.value})}/></label>)}<label>Solar generation (kWh) <span className="optional-label">Optional</span><input type="number" min="0" step="0.01" value={draft.generation??''} placeholder="Enter inverter generation" onChange={e=>setDraft({...draft,generation:e.target.value})}/></label><label>Meter type<input value={draft.meter} onChange={e=>setDraft({...draft,meter:e.target.value})}/></label></div><label>Notes<textarea value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label><div className="consumption-preview"><div><b>Calculated household consumption</b><p className="muted">Import + generation − export · use the same billing period</p></div><strong>{householdConsumption(draft)===null?'—':units(householdConsumption(draft))+' kWh'}</strong></div>{draft.generation!==''&&draft.generation!=null&&householdConsumption(draft)===null&&<p className="warning">Check that import, export and generation are entered correctly. Export should not exceed generation for a solar-only system without storage.</p>}<p>Expected closing: {units(calculate(draft).closing)} kWh · Estimated charges: {money(calculate(draft,data.settings).estimate)}</p><div className="bill-dialog-actions"><button disabled={busy}>Save bill</button><button type="button" className="secondary" disabled={busy} onClick={()=>{setStatus('');setPdfReview(null);setDraft(draftFor(currentMonth))}}>Clear</button><button type="button" className="outline bill-entry-cancel" disabled={busy} onClick={cancelBill}>Cancel</button></div></fieldset></form></div></BillEntryDialog>}<MonthlyRecords key={cycleLabel} rows={rows} cycleLabel={cycleLabel} previous={previous} onEdit={edit} onAdd={e=>addBill(e?.currentTarget,e)} onView={viewMonth} busy={busy} onDelete={b=>{if(confirm('Delete '+marked(b)+'?'))save({...data,bills:all.filter(x=>x.month!==b.month)})}}/>{all.filter(b=>b.provisional).map(b=><p key={b.month} className="muted monthly-provisional-note">{partialNote(b)}</p>)}</>}
- {page==='Comparison'&&rows.some(b=>b.provisional)&&<p className="muted">Provisional readings are excluded from final bill comparisons until the PDF is saved.</p>}{page==='Comparison'&&<BillComparison key={year+':'+data.settings.start} bills={rows.filter(b=>!b.provisional)} cycle={months} Dropdown={Dropdown} Icon={Icon} onEdit={edit} onAdd={e=>addBill(e?.currentTarget,e)}/>}
- {page==='Utility updates'&&<OfficialUpdatesFeed/>}
- {page==='Settings'&&<><section className="panel"><h2>Settlement scenario</h2><div className="latest-amount">{money(surplus*num(data.settings.payout))}{hasPartial?'*':''}</div><p className="muted">Illustrative value of latest recorded surplus for {cycleLabel} at your configured payout rate; not a guaranteed payment.</p></section><section className="panel"><h2>Billing preferences</h2><form key={JSON.stringify([data.settings.start,distributor,data.settings.energy,data.settings.payout])} onSubmit={e=>{e.preventDefault();const f=new FormData(e.target);save({...data,settings:{...data.settings,start:Number(f.get('start')),distributor:String(f.get('distributor')).trim(),energy:Number(f.get('energy')),payout:Number(f.get('payout'))}})}}><div className="grid"><div className="dropdown-field"><span>Annual cycle starts</span><Dropdown name="start" label="Annual cycle starts" defaultValue={data.settings.start} options={monthNames.map((m,i)=>({value:i+1,label:m}))}/></div><DistributorPicker name="distributor" defaultValue={distributor}/><label>Estimated energy rate (₹/kWh)<input name="energy" type="number" min="0" step=".01" required defaultValue={data.settings.energy}/></label><label>Illustrative settlement rate (₹/kWh)<input name="payout" type="number" min="0" step=".01" required defaultValue={data.settings.payout}/></label></div><button disabled={busy}>Save preferences</button></form><p className="muted">Rates are estimates, not verified tariff slabs. Recorded actual bill amounts are never recalculated.</p></section>
- <TariffPreferences key={JSON.stringify(customRates)} customRates={customRates} busy={busy} hasDefault={isPuvvnl(distributor)} onSave={tariffOverride=>save({...data,settings:{...data.settings,tariffOverride}})}/>
- {showSavings&&<section className="panel puvvnl-tariff"><div className="panel-heading"><div><h2>{customRates?'Custom Electricity Tariff Rates':'PuVVNL Urban Domestic Electricity Rates'}</h2><p className="muted">{customRates?'Custom rates saved in Preferences':'Reference tariff schedule for urban domestic connections'}</p></div><span className="icon-box green"><Icon name="bolt"/></span></div><div className="scroll"><table><thead><tr><th>Monthly consumption</th><th>Energy rate</th></tr></thead><tbody>{[['0 to 150 units','₹'+activeTariff.slab1.toFixed(2)+' per unit'],['151 to 300 units','₹'+activeTariff.slab2.toFixed(2)+' per unit'],['Above 300 units','₹'+activeTariff.slab3.toFixed(2)+' per unit'],['Fixed charge',money(activeTariff.fixed)+' per kW per month']].map(([name,rate])=><tr key={name}><td>{name}</td><td><b>{rate}</b></td></tr>)}</tbody></table></div><p className="muted" style={{margin:'14px 0 0',lineHeight:1.6}}>{!customRates&&"Reference supplied by the website maintainer. Effective date and official tariff applicability have not been independently verified."} Energy rates are used only to estimate solar savings; they do not change your configured energy or settlement rates, demand charges, or saved bills. The fixed charge is shown for reference only.</p></section>}
- <section className="panel"><h2>Backup and restore</h2><button onClick={backup}>Export JSON</button><label className="upload">Restore JSON backup<input type="file" accept=".json,application/json" disabled={busy} onChange={restore}/></label></section>{hasPartial&&partial.map(b=><p key={b.month} className="muted monthly-provisional-note">{partialNote(b)}</p>)}</>}
- </div>{billSummary&&<BillSummaryDialog key={billSummary.month} bill={billSummary} origin={billSummaryOrigin.current} onClose={()=>setBillSummary(null)}/>}{selectedAlert&&<AlertDetailDialog key={selectedAlert.bill.month+':'+selectedAlert.message} {...selectedAlert} onClose={()=>setSelectedAlert(null)}/>}{provisionalMonth&&<ProvisionalDialog key={provisionalMonth} month={provisionalMonth} prior={previous({month:provisionalMonth})?.provisional?null:previous({month:provisionalMonth})} existing={all.find(b=>b.month===provisionalMonth&&b.provisional)} busy={busy} origin={provisionalOrigin.current} onClose={()=>{setProvisionalMonth(null);if(billEntryOrigin.current)restoreEditor()}} onSave={async b=>{if(all.some(x=>x.month===b.month&&!x.provisional)){setStatus('A final bill already exists.');return false}const ok=await save({...data,bills:[...all.filter(x=>x.month!==b.month),b]});if(ok)setYear(Number(b.month.slice(0,4))-(Number(b.month.slice(5))<data.settings.start?1:0));return ok}}/>}<footer>Electricity Bill Tracker · Estimates only. Verify settlement and tariff terms against official utility bills.</footer></main></div>{cloud&&session&&accountOpen&&<AccountDialog session={session} settings={data.settings} origin={accountOrigin.current} onSavePreferences={values=>save({...data,settings:{...data.settings,...values}})} onClose={()=>setAccountOpen(false)}/>}</div>
+ return <div className="shell"><aside className={mobileNavOpen?"mobile-nav-open":""} onKeyDown={e=>{if(e.key==="Escape"&&mobileNavOpen){setMobileNavOpen(false);mobileMenuButton.current?.focus()}}}><div className="brand-row"><div className="brand-icon"><img src="/meter-logo.svg" alt="" aria-hidden="true"/></div><div><div className="brand"><span>Electricity</span>{' '}<span>Bill Tracker</span></div></div><div className="cycle-control mobile-header-cycle"><div className="cycle-group"><button className="outline" aria-label="Previous annual cycle" disabled={year===currentCycleYear-2} onClick={()=>setYear(y=>y-1)}>‹</button><Dropdown className="cycle-dropdown" label="Annual cycle" value={year} onChange={setYear} options={availableCycleYears.map(y=>{const m=cycleMonths(y,data.settings.start);return {value:y,label:monthNames[Number(m[0].slice(5))-1].slice(0,3)+' '+m[0].slice(0,4)+' – '+monthNames[Number(m[11].slice(5))-1].slice(0,3)+' '+m[11].slice(0,4)}})}/><button className="outline" aria-label="Next annual cycle" disabled={year===currentCycleYear} onClick={()=>setYear(y=>y+1)}>›</button></div></div><button ref={mobileMenuButton} type="button" className="outline mobile-menu-toggle" aria-expanded={mobileNavOpen} aria-controls="ledger-mobile-panel" aria-label={mobileNavOpen?"Close navigation":"Open navigation"} onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={mobileNavOpen?"M6 6l12 12M18 6L6 18":"M4 6h16M4 12h16M4 18h16"}/></svg></button></div>{mobileNavOpen&&<div className="mobile-nav-backdrop" aria-hidden="true" onClick={()=>{setMobileNavOpen(false);mobileMenuButton.current?.focus()}}/>}<div className="ledger-nav-panel" id="ledger-mobile-panel" ref={mobileNavPanel}><nav id="ledger-navigation" aria-label="Main navigation">{nav.map(([n,title,icon],i)=><React.Fragment key={n}>{(i===0||i===4)&&<div className="nav-heading">{i===0?'Workspace':'Management'}</div>}<button className={page===n||(n==='Monthly bills'&&page==='Month dashboard')?'active':''} aria-current={page===n||(n==="Monthly bills"&&page==="Month dashboard")?"page":undefined} onClick={()=>navigateTo(n)}><Icon name={icon}/><span>{title}</span>{n==='Alerts'&&totalAlertBadge>0&&<b className="alert-count">{totalAlertBadge}</b>}</button></React.Fragment>)}</nav><div className="storage" id="ledger-storage"><div className="utility-card"><div className="icon-box green"><Icon name="bolt"/></div><div><b>{distributor}</b><small>Distribution utility</small></div></div>{cloud&&session?<button type="button" className="profile profile-button" onClick={e=>{accountOrigin.current=captureDialogOrigin(e.currentTarget,e);setMobileNavOpen(false);setAccountOpen(true)}} aria-haspopup="dialog" aria-label="Open account settings"><div className="avatar">{initials(displayName(session.user)||'Personal workspace')}</div><div className="profile-copy"><b>{displayName(session.user)||'Personal workspace'}</b><small>{displayName(session.user)?'Private cloud storage':'Set your display name'}</small></div><Icon name="settings" size={17}/></button>:<div className="profile"><div className="avatar">EBT</div><div><b>Personal workspace</b><small>Local storage</small></div></div>}{cloud&&<button className="signout" onClick={()=>cloud.auth.signOut()}>Sign out</button>}</div></div></aside><div className="workspace">
+  {connectivity.offline&&<div className="connectivity-banner is-offline" role="status" aria-live="polite">You’re offline. Changes cannot be saved until your connection returns.</div>}
+  {!connectivity.offline&&connectivity.serverUnreachable&&<div className="connectivity-banner is-unreachable" role="alert">Unable to reach the server. Viewing your last loaded data.</div>}
+  {!connectivity.offline&&!connectivity.serverUnreachable&&connectivity.justReconnected&&<div className="connectivity-banner is-online" role="status" aria-live="polite">Back online.</div>}
+  <header className={'topbar'+(page==='Dashboard'?' dashboard-topbar':page==='Monthly bills'?' monthly-bills-topbar':'')}><div className="breadcrumbs"><b>{page==='Month dashboard'?(selectedBill?marked(selectedBill)+' dashboard':'Monthly dashboard'):nav.find(x=>x[0]===page)?.[1]||page}</b></div><div className="toolbar"><div className="cycle-control"><div className="cycle-group"><button className="outline" aria-label="Previous annual cycle" disabled={year===currentCycleYear-2} onClick={()=>setYear(y=>y-1)}><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none"><path d="m12.5 5-5 5 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></button><Dropdown className="cycle-dropdown" label="Annual cycle" icon="calendar" value={year} onChange={setYear} options={availableCycleYears.map(y=>{const m=cycleMonths(y,data.settings.start);return {value:y,label:monthNames[Number(m[0].slice(5))-1].slice(0,3)+' '+m[0].slice(0,4)+' – '+monthNames[Number(m[11].slice(5))-1].slice(0,3)+' '+m[11].slice(0,4)}})}/><button className="outline" aria-label="Next annual cycle" disabled={year===currentCycleYear} onClick={()=>setYear(y=>y+1)}><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none"><path d="m7.5 5 5 5-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div></div>{(page==='Monthly bills'||page==='Settings')&&<button className="outline" onClick={()=>navigateTo('Settings')}><Icon name="settings" size={17}/> Edit cycle</button>}{page==='Monthly bills'&&<><button className="outline" disabled={busy} onClick={e=>{addBill(e.currentTarget,e);pdfInput.current?.click()}}><Icon name="upload" size={17}/> Upload PDF</button><input ref={pdfInput} hidden type="file" accept="application/pdf" onChange={pdf}/><button onClick={e=>addBill(e.currentTarget,e)}><Icon name="plus" size={17}/> Add bill</button></>}</div></header>
+  <main className="content">
+   {sessionWarning&&cloud&&<div className="session-warning-banner" role="alert"><span>Your session is about to expire. Please continue your session to avoid losing unsaved changes.</span><div className="session-warning-actions"><button type="button" onClick={onContinueSession}>Continue session</button><button type="button" className="outline" onClick={()=>cloud.auth.signOut()}>Sign out</button></div></div>}
+   {saveError&&!billEntryOpen&&!provisionalMonth&&!accountOpen&&<div className="retry-banner" role="alert"><span>{saveError.message}</span><div className="retry-banner-actions"><button type="button" disabled={busy} onClick={saveError.retry}>Retry</button><button type="button" className="outline" onClick={()=>setSaveError(null)}>Cancel</button></div></div>}
+   {!billEntryOpen&&status&&status!=='Saved successfully'&&<div aria-live="polite" className="status visible">{status}</div>}
+   <ChunkErrorBoundary key={page}>
+   <div className="page-motion" key={page}>{page==='Dashboard'&&<><section className="hero"><HeroArt/><div className="hero-copy"><div className="eyebrow"><Icon name="sun" size={18}/> SOLAR NET METERING</div><h1>Energy overview</h1><p>Your {distributor} solar connection at a glance.</p><div className="hero-tags"><span><Icon name="bolt" size={15}/> {units(data.settings.solarCapacity??defaultInstallation.solarCapacity)} kW connection</span><span><Icon name="pin" size={15}/> {data.settings.location??defaultInstallation.location}</span></div></div></section>
+   {!rows.length?<section className="panel"><EmptyState kind="dashboard" title="No electricity bills recorded yet." description="Open Monthly bills to add your first bill or import a PDF for this annual cycle." actionLabel="Go to Monthly bills" actionVariant="primary" onAction={()=>navigateTo('Monthly bills')}/></section>:<>
+   <div className="section-heading"><h2>Energy snapshot</h2><span>{rows.length} of 12 months recorded{hasPartial?'*':''}</span></div>
+   <div className="cards" key={year+":"+data.settings.start}>{cards.map(c=><DashboardMetric key={c.title}><div className="metric-label"><span className={'icon-box '+c.tone}><Icon name={c.icon}/></span>{c.title}</div><div className="metric-value"><AnimatedNumber value={c.value} format={units}/> <small>kWh{hasPartial?'*':''}</small></div><div className="metric-bottom"><span>{c.desc}</span><Spark key={cycleLabel+':'+c.title} values={c.series} color={c.color}/></div></DashboardMetric>)}</div>
+   {mom.available&&<section className="panel mom-strip" aria-label="Previous month comparison"><div className="mom-head"><h2>Month-over-month</h2><span>{mom.currentLabel} vs {mom.previousLabel} (final bills)</span></div><div className="mom-grid">{mom.metrics.map(m=><div className="mom-chip" key={m.key} title={`${m.label}: ${mom.currentLabel} (${formatMomVal(m,m.current)}) vs ${mom.previousLabel} (${formatMomVal(m,m.previous)})`}><span className="mom-chip-label">{m.label}</span><span className="mom-chip-val">{formatMomVal(m,m.current)}</span><span className={'mom-chip-delta '+m.tone}>{formatMomPct(m)}</span></div>)}</div></section>}
+   <div className={"solar-summary-grid"+(showSavings?" has-savings":"")}><section className="panel consumption-panel"><div className="panel-heading"><div><h2>Household electricity consumption</h2><p className="muted">Calculated from grid import + solar generation − grid export</p></div><span className="icon-box green"><Icon name="bolt"/></span></div><div className="consumption-summary"><div className="consumption-total"><span>Total consumption{consumption.count<12?' (recorded months)':''}</span><strong>{consumption.total===null?'—':<AnimatedNumber value={consumption.total} format={units}/>} <small>kWh{hasPartial?'*':''}</small></strong><p className="muted">{consumption.count} of {rows.length} saved bills included</p></div><div className="consumption-coverage"><span>Annual cycle coverage · {consumption.count}/12 months</span><CoverageProgress key={cycleLabel} count={consumption.count}/><p className="muted">{consumption.count===0?'Add solar generation to a monthly bill to calculate household consumption.':consumption.count<12?'Partial total · missing months excluded.':'All 12 months are included.'}</p></div></div>{projection&&<div className="projection-pill" role="status"><div><div className="projection-pill-label">Projected month-end consumption</div><div className="projection-pill-sub">Estimate based on {projection.elapsedDays} days of recorded readings (as of {projection.readingDate}).</div></div><div className="projection-pill-value">{units(projection.projected)} kWh</div></div>}<ConsumptionBreakdown months={months} rows={rows} consumption={consumption} cycleLabel={cycleLabel} onView={viewMonth}/></section>{showSavings&&<section className="panel solar-savings-panel"><div className="panel-heading"><div><h2>Estimated solar savings</h2><p className="muted">Energy charges avoided · {cycleLabel}{customRates?' · Custom tariff':''}</p></div><span className="icon-box green" aria-hidden="true">₹</span></div><div className="savings-overview"><div><span className="muted">Total energy savings</span><div className="latest-amount">{savings.total===null?'—':<><AnimatedNumber value={savings.total} format={money}/>{hasPartial?'*':''}</>}</div><p className="muted">{savings.count} of {rows.length} bills · {savings.count}/12 months covered</p></div><div><span className="muted">{last?marked(last)+' savings':'Latest month'}</span><div className="savings-month-value">{last&&savings.months.at(-1)?.result?money(savings.months.at(-1).result.savings):'—'}</div><p className="muted">{savings.estimated?savings.estimated+' month(s) use estimated charges.':'Reported charges where available.'}</p></div></div><SavingsBreakdown months={months} savings={savings} cycleLabel={cycleLabel} rows={rows}/></section>}</div>
+   <div className="dashboard-grid"><section className="panel energy-panel"><div className="panel-heading"><div><h2>Energy flow</h2><p className="muted">Monthly grid imports and solar exports</p></div><Dropdown className="chart-dropdown" label="Chart range" value={range} onChange={setRange} options={['Full cycle','Recorded months'].map(v=>({value:v,label:v}))}/></div><EnergyChart key={year+":"+data.settings.start+":"+range} months={months} rows={rows} range={range}/><div className="legend"><span><i/> Import</span><span><i/> Export</span><span className="no-bill-key">– No bill</span></div></section><section className="panel latest-panel"><div className="panel-heading"><div><h2>Latest bill</h2><p className="muted">{latestOfficial?marked(latestOfficial):'No final bill recorded'}</p></div><span className="icon-box green"><Icon name="file"/></span></div><div className="latest-amount">{latestOfficial&&latestOfficial.amount!==''&&latestOfficial.amount!=null?<AnimatedNumber value={Number(latestOfficial.amount)} format={money}/>:'—'}</div><p className="muted">Recorded bill amount</p><dl><div><dt>Demand charges</dt><dd>{latestOfficial?money(num(latestOfficial.demand)):'—'}</dd></div><div><dt>Subsidy</dt><dd>{latestOfficial?money(num(latestOfficial.subsidy)):'—'}</dd></div><div><dt>Estimated bill</dt><dd>{latestOfficial?money(calculate(latestOfficial,data.settings).estimate):'—'}</dd></div></dl><button className="bill-detail-button full" aria-haspopup={latestOfficial?'dialog':undefined} onClick={e=>{if(latestOfficial){billSummaryOrigin.current=captureDialogOrigin(e.currentTarget,e);setBillSummary(latestOfficial)}else navigateTo('Monthly bills')}}><Icon name="file" size={16}/>{latestOfficial?'View bill details':'Go to Monthly bills'}</button></section></div>
+   <section className="panel recent-bills"><div className="panel-heading"><div><h2>Recent bills</h2><p className="muted">Your latest monthly billing records</p></div><button className="outline" onClick={()=>navigateTo('Monthly bills')}>View all bills</button></div><div className="scroll"><table><thead><tr>{['Billing month','Import (kWh)','Export (kWh)','Net (kWh)','Consumption (kWh)','Bill amount','Bill check',''].map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{[...rows].reverse().slice(0,3).map(b=>{const issues=warnings(b,previous(b));const hasCharges=b.amount!==''&&b.amount!=null;const difference=hasCharges?Math.abs(num(b.amount)-calculate(b,data.settings).estimate):null;const match=difference!==null&&difference<=.02&&!issues.length;return <tr key={b.month}><td><span className="recent-month"><Icon name="calendar" size={15}/>{monthNames[Number(b.month.slice(5))-1].slice(0,3)} {b.month.slice(0,4)}{b.provisional?'*':''}</span></td><td>{units(b.import)}</td><td>{units(b.export)}</td><td>{units(calculate(b).net)}</td><td>{householdConsumption(b)===null?'—':units(householdConsumption(b))}</td><td className="recent-amount">{hasCharges?money(b.amount):'—'}</td><td><span className={'check-badge '+(match?'matched':difference===null&&!issues.length?'pending':'check-needed')} title={issues.join('; ')|| (difference===null?'No bill amount recorded':'Estimated vs recorded bill difference: '+money(difference))}>{b.provisional?'Provisional':match?'✓ Matched':difference===null&&!issues.length?'Not checked':'Review'}</span></td><td><button className="icon-action" aria-label={'View '+marked(b)+' bill'} aria-haspopup="dialog" onClick={e=>{billSummaryOrigin.current=captureDialogOrigin(e.currentTarget,e);setBillSummary(b)}}><Icon name="file" size={16}/></button></td></tr>})}</tbody></table></div></section>
+   {hasPartial&&partial.map(b=><p key={b.month} className="muted monthly-provisional-note">{partialNote(b)}</p>)}</>}</>}
+   {page!=='Dashboard'&&page!=='Month dashboard'&&<div className="page-intro"><h1>{nav.find(x=>x[0]===page)?.[1]}</h1></div>}
+   {page==='Month dashboard'&&(selectedBill?<MonthDashboard bill={selectedBill} rows={rows} settings={data.settings} distributor={distributor} previous={previous} onSelect={viewMonth} onBack={backToRecords} onEdit={edit} onSelectAlert={setSelectedAlert}/>:<section className="panel"><EmptyState kind="bills" title="Bill not available." description="This billing month may not exist in the selected annual cycle." actionLabel="Back to monthly bills" onAction={backToRecords}/></section>)}
+   {page==='Alerts'&&(!alerts.length&&!missingReminders.length?<section className="panel"><EmptyState kind="alerts" title="Everything looks good. No issues found." description="No reconciliation mismatches or missing bills in the selected annual cycle."/></section>:<>
+    {missingReminders.length>0&&<section className="panel"><div className="alerts-section-head"><h2>Missing bill reminders</h2><span className="reminder-count-badge">{missingReminders.length} {missingReminders.length===1?'month':'months'}</span></div><ul className="alerts-list">{missingReminders.map(r=><li key={r.month} className="reminder-row"><div className="reminder-row-text"><b>{r.label}</b> — {r.message}{r.provisional&&r.readingDate&&<small>Provisional readings saved as of {r.readingDate}.</small>}</div><button type="button" className="outline" onClick={e=>addBill(e.currentTarget,e,r.month)}>Add bill</button></li>)}</ul></section>}
+    <section className="panel"><div className="alerts-section-head"><h2>Reconciliation alerts</h2>{alerts.length>0&&<span className="alert-count">{alerts.length}</span>}</div>{alerts.length?<ul className="alerts-list">{alerts.map((a,i)=><li key={a.month+':'+a.message+':'+i}><button type="button" className="alert-row" aria-haspopup="dialog" onClick={e=>setSelectedAlert({bill:a.bill,prior:a.prior,message:a.message,origin:captureDialogOrigin(e.currentTarget,e)})}><span className="alert-row-text"><b>{label(a.month)}:</b> {a.message}</span><svg className="alert-row-chevron" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7.5 5 5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button></li>)}</ul>:<p className="muted">No detected reconciliation mismatches in the selected annual cycle.</p>}</section>
+   </>)}
+   {page==='Monthly bills'&&<><section className="panel current-readings-panel"><div className="panel-heading"><div><div className="current-readings-title"><h2>Current month readings</h2>{all.filter(b=>b.provisional).map(b=><span key={b.month} className="muted">{marked(b)}</span>)}</div><p className="muted">{all.some(b=>b.month===currentMonth&&!b.provisional)?"A final record already exists for this month.":"Track energy before the official bill arrives."}</p></div>
+   <button type="button" disabled={busy||all.some(b=>b.month===currentMonth&&!b.provisional)} onClick={e=>{rememberEditor(e.currentTarget,e);provisionalOrigin.current=captureDialogOrigin(e.currentTarget,e);setProvisionalMonth(currentMonth)}}>Update readings</button></div></section>
+   <section className="panel bill-entry-panel"><div className="bill-entry-heading"><div><h2>Bill entry</h2><p className="muted">Add a bill or import its PDF.</p></div><button ref={billEntryButton} type="button" aria-haspopup="dialog" aria-expanded={billEntryOpen} aria-controls={billEntryOpen?"bill-entry-dialog":undefined} disabled={busy} onClick={e=>addBill(e.currentTarget,e)}><Icon name="plus" size={17}/> Add New Bill</button></div></section>
+   {billEntryOpen&&<BillEntryDialog dialogRef={billEntryDialog} busy={busy} status={status} editing={billEntryEditing} dirty={billEntryDirty} origin={billEntryOrigin.current?.dialogOrigin} onDismiss={cancelBill}><div className="bill-entry-fields"><label className="upload">Import PDF (review required)<input type="file" accept="application/pdf" disabled={busy} onChange={pdf}/></label>
+   {dupInfo&&<div className="dup-warning-box" role="alert"><h3>Bill already exists</h3><p>{dupInfo.matchType==='provisional'?'Provisional readings exist for this month. Importing will replace them after confirmation.':dupInfo.matchType==='exact'?'An identical bill for this month has already been recorded.':'A bill for this month has already been recorded.'}</p>{dupInfo.differences.length>0&&<table className="dup-diff-table"><thead><tr><th>Field</th><th>Existing</th><th>Imported</th></tr></thead><tbody>{dupInfo.differences.slice(0,6).map(d=><tr key={d.key}><td>{d.label}</td><td>{d.existing===null?'—':units(d.existing)}</td><td>{d.imported===null?'—':units(d.imported)}</td></tr>)}</tbody></table>}<div className="dup-warning-actions"><button type="button" className="secondary" onClick={()=>{const target=dupInfo.existing;cancelBill().then(()=>reviewBillInRecords(target))}}>Review existing bill</button><button type="button" className="outline" onClick={()=>setDupInfo(null)}>Replace after confirmation</button><button type="button" className="outline" onClick={cancelBill}>Cancel</button></div></div>}
+   {pdfReview&&<div className="pdf-review" style={{background:'#f0f7f0',border:'1px solid #c9dfcc',borderRadius:12,padding:16,margin:'16px 0'}}><h3>PDF extraction review · {pdfReview.filename}</h3><p><b>{9-pdfReview.missing.length} of 9</b> main fields detected. Nothing is saved until you confirm.</p>{pdfReview.values.periodStart&&<p>Meter period: <b>{pdfReview.values.periodStart} → {pdfReview.values.periodEnd}</b>{pdfReview.values.issueMonth&&<> · Printed bill month: <b>{pdfReview.values.issueMonth}</b></>}</p>}{pdfReview.missing.length>0&&<p className="warning">Missing: {pdfReview.missing.map(k=>k==='month'?'Consumption month':fields.find(f=>f[0]===k)?.[1]||k).join(', ')}</p>}{pdfReview.issues.map((msg,i)=><p key={i} className="warning">{msg}</p>)}<div className="grid">{[['energyCharges','Energy charges (₹)'],['electricityDuty','Electricity duty (₹)'],['fppa','FPPA adjustment (₹)'],['miscCharges','Miscellaneous charges (₹)'],['progressiveSubsidy','Progressive subsidy (₹; informational)'],['connectionType','Connection type'],['arrears','Previous dues (₹)'],['payable','Total payable (₹)'],['netBilled','Reported net billed units (kWh)'],['billedDemand','Billed demand (kW)'],['powerFactor','Power factor']].filter(([k])=>pdfReview.values[k]!==undefined).map(([k,t])=><div key={k}><small className="muted">{t}</small><div><b>{pdfReview.values[k]}</b></div></div>)}</div><p className="muted">KWH and KWHE consumption are taken from the meter table, not the six-month history. The current bill amount excludes previous dues. Check the draft against the PDF.</p></div>}
+   <form onSubmit={submit}><fieldset className="bill-dialog-fieldset" disabled={busy}><div className="grid"><label>Bill month<input type="month" required value={draft.month} onChange={e=>setDraft({...draft,month:e.target.value})}/></label>{fields.map(([k,t])=><label key={k}>{t}<input type="number" step="0.01" required={['import','export','opening'].includes(k)||!!pdfReview} value={draft[k]} onChange={e=>setDraft({...draft,[k]:e.target.value})}/></label>)}{[['importPrevious','Opening import meter reading'],['importCurrent','Closing import meter reading'],['exportPrevious','Opening export meter reading'],['exportCurrent','Closing export meter reading']].map(([k,t])=><label key={k}>{t} <span className="optional-label">Optional</span><input type="number" min="0" step="any" value={draft[k]??''} onChange={e=>setDraft({...draft,[k]:e.target.value})}/></label>)}<label>Solar generation (kWh) <span className="optional-label">Optional</span><input type="number" min="0" step="0.01" value={draft.generation??''} placeholder="Enter inverter generation" onChange={e=>setDraft({...draft,generation:e.target.value})}/></label><label>Meter type<input value={draft.meter} onChange={e=>setDraft({...draft,meter:e.target.value})}/></label></div><label>Notes<textarea value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label><div className="consumption-preview"><div><b>Calculated household consumption</b><p className="muted">Import + generation − export · use the same billing period</p></div><strong>{householdConsumption(draft)===null?'—':units(householdConsumption(draft))+' kWh'}</strong></div>{draft.generation!==''&&draft.generation!=null&&householdConsumption(draft)===null&&<p className="warning">Check that import, export and generation are entered correctly. Export should not exceed generation for a solar-only system without storage.</p>}<p>Expected closing: {units(calculate(draft).closing)} kWh · Estimated charges: {money(calculate(draft,data.settings).estimate)}</p>
+   {saveError&&<div className="retry-banner" role="alert"><span>{saveError.message}</span><div className="retry-banner-actions"><button type="button" disabled={busy} onClick={saveError.retry}>Retry</button><button type="button" className="outline" onClick={()=>setSaveError(null)}>Cancel</button></div></div>}
+   <div className="bill-dialog-actions"><button disabled={busy} aria-busy={busy||undefined}>{busy?<><span className="btn-spinner" aria-hidden="true"/>Saving…</>:'Save bill'}</button><button type="button" className="secondary" disabled={busy} onClick={()=>{setStatus('');setPdfReview(null);setDupInfo(null);const f=draftFor(currentMonth);setDraft(f)}}>Clear</button><button type="button" className="outline bill-entry-cancel" disabled={busy} onClick={cancelBill}>Cancel</button></div></fieldset></form></div></BillEntryDialog>}
+   <MonthlyRecords key={cycleLabel} rows={rows} months={months} settings={data.settings} distributor={distributor} cycleLabel={cycleLabel} previous={previous} onEdit={edit} onAdd={e=>addBill(e?.currentTarget,e)} onView={viewMonth} busy={busy} highlightedMonth={highlightedMonth} onClearHighlight={()=>setHighlightedMonth(null)} onDelete={b=>save({...data,bills:all.filter(x=>x.month!==b.month)},'Bill deleted successfully.')}/>{all.filter(b=>b.provisional).map(b=><p key={b.month} className="muted monthly-provisional-note">{partialNote(b)}</p>)}</>}
+   {page==='Comparison'&&rows.some(b=>b.provisional)&&<p className="muted">Provisional readings are excluded from final bill comparisons until the PDF is saved.</p>}
+   {page==='Comparison'&&<Suspense fallback={<div className="lazy-fallback" role="status">Loading bill comparison…</div>}><BillComparison key={year+':'+data.settings.start} bills={rows.filter(b=>!b.provisional)} cycle={months} Dropdown={Dropdown} Icon={Icon} onEdit={edit} onAdd={e=>addBill(e?.currentTarget,e)}/></Suspense>}
+   {page==='Utility updates'&&<Suspense fallback={<div className="lazy-fallback" role="status">Loading official updates…</div>}><OfficialUpdatesFeed Icon={Icon}/></Suspense>}
+   {page==='Settings'&&<><section className="panel"><h2>Settlement scenario</h2><div className="latest-amount">{money(surplus*num(data.settings.payout))}{hasPartial?'*':''}</div><p className="muted">Illustrative value of latest recorded surplus for {cycleLabel} at your configured payout rate; not a guaranteed payment.</p></section>
+   <BillingPreferencesForm settings={data.settings} distributor={distributor} busy={busy} onDirtyChange={setDirtyPrefs} onSave={values=>save({...data,settings:{...data.settings,...values}},'Preferences saved.')}/>
+   <TariffPreferences key={JSON.stringify(customRates)} customRates={customRates} busy={busy} hasDefault={isPuvvnl(distributor)} onDirtyChange={setDirtyTariff} onSave={tariffOverride=>save({...data,settings:{...data.settings,tariffOverride}},'Preferences saved.')}/>
+   {showSavings&&<section className="panel puvvnl-tariff"><div className="panel-heading"><div><h2>{customRates?'Custom Electricity Tariff Rates':'PuVVNL Urban Domestic Electricity Rates'}</h2><p className="muted">{customRates?'Custom rates saved in Preferences':'Reference tariff schedule for urban domestic connections'}</p></div><span className="icon-box green"><Icon name="bolt"/></span></div><div className="scroll"><table><thead><tr><th>Monthly consumption</th><th>Energy rate</th></tr></thead><tbody>{[['0 to 150 units','₹'+activeTariff.slab1.toFixed(2)+' per unit'],['151 to 300 units','₹'+activeTariff.slab2.toFixed(2)+' per unit'],['Above 300 units','₹'+activeTariff.slab3.toFixed(2)+' per unit'],['Fixed charge',money(activeTariff.fixed)+' per kW per month']].map(([name,rate])=><tr key={name}><td>{name}</td><td><b>{rate}</b></td></tr>)}</tbody></table></div><p className="muted" style={{margin:'14px 0 0',lineHeight:1.6}}>{!customRates&&"Reference supplied by the website maintainer. Effective date and official tariff applicability have not been independently verified."} Energy rates are used only to estimate solar savings; they do not change your configured energy or settlement rates, demand charges, or saved bills. The fixed charge is shown for reference only.</p></section>}
+   <section className="panel"><h2>Backup and restore</h2><button onClick={backup}>Export JSON</button><label className="upload">Restore JSON backup<input type="file" accept=".json,application/json" disabled={busy} onChange={restore}/></label></section>{hasPartial&&partial.map(b=><p key={b.month} className="muted monthly-provisional-note">{partialNote(b)}</p>)}</>}
+   </div>
+   </ChunkErrorBoundary>
+   {billSummary&&<BillSummaryDialog key={billSummary.month} bill={billSummary} origin={billSummaryOrigin.current} onClose={()=>setBillSummary(null)}/>}
+   {selectedAlert&&<AlertDetailDialog key={selectedAlert.bill.month+':'+selectedAlert.message} {...selectedAlert} exists={all.some(b=>b.month===selectedAlert.bill.month)} onClose={()=>setSelectedAlert(null)} onReview={reviewBillInRecords} onEditBill={b=>edit(b)}/>}
+   {provisionalMonth&&<ProvisionalDialog key={provisionalMonth} month={provisionalMonth} prior={previous({month:provisionalMonth})?.provisional?null:previous({month:provisionalMonth})} existing={all.find(b=>b.month===provisionalMonth&&b.provisional)} busy={busy} origin={provisionalOrigin.current} onClose={()=>{setProvisionalMonth(null);if(billEntryOrigin.current)restoreEditor()}} onSave={async b=>{if(all.some(x=>x.month===b.month&&!x.provisional)){setStatus('A final bill already exists.');return false}const ok=await save({...data,bills:[...all.filter(x=>x.month!==b.month),b]},'Provisional readings saved.');if(ok)setYear(Number(b.month.slice(0,4))-(Number(b.month.slice(5))<data.settings.start?1:0));return ok}}/>}
+   {confirmReplace&&<ConfirmDialog title="Replace existing bill?" message={'A record for '+marked(confirmReplace.existing)+' already exists. Confirm replacing it with the submitted values?'} confirmLabel="Replace bill" cancelLabel="Keep editing" confirmTone="danger" onCancel={()=>setConfirmReplace(null)} onConfirm={()=>{const b=confirmReplace.bill;setConfirmReplace(null);finalizeSaveBill(b,true)}}/>}
+   {pendingNav&&<ConfirmDialog title="Discard changes?" message="You have unsaved changes. Leaving now will discard them." confirmLabel="Discard changes" cancelLabel="Keep editing" confirmTone="danger" onCancel={()=>setPendingNav(null)} onConfirm={()=>{const target=pendingNav;setPendingNav(null);setDirtyPrefs(false);setDirtyTariff(false);if(target!=='Month dashboard')setSelectedMonth(null);setPage(target);setMobileNavOpen(false);window.scrollTo(0,0)}}/>}
+   <footer>Electricity Bill Tracker · Estimates only. Verify settlement and tariff terms against official utility bills.</footer>
+  </main>
+ </div>
+ {cloud&&session&&accountOpen&&<Suspense fallback={null}><AccountDialog session={session} cloud={cloud} authMessage={authMessage} settings={data.settings} origin={accountOrigin.current} onDirtyChange={setDirtyAccount} onSavePreferences={values=>save({...data,settings:{...data.settings,...values}},'')} onClose={()=>setAccountOpen(false)}/></Suspense>}
+ <BackToTop hidden={mobileNavOpen}/>
+ </div>
 }
 // Exclude query strings and fragments (including authentication links) from analytics.
 const sanitizeAnalyticsEvent=event=>{try{const url=new URL(event.url,location.origin);url.search='';url.hash='';return {...event,url:url.href}}catch{return null}};

@@ -18,7 +18,9 @@ function parseModernBillPages(pages){
   for(const r of rs){const t=r.text;
    if(!values.periodStart&&/Bill\s+Duration/i.test(t)){const m=t.match(new RegExp(dateRE+'\\s+To\\s+'+dateRE,'i'));if(m){put('periodStart',iso(m[0]),src+' · Bill Duration');put('periodEnd',iso(m[4]+'-'+m[5]+'-'+m[6]),src+' · Bill Duration')}}
    if(!values.issueMonth&&/Bill\s+Month/i.test(t)){const m=t.match(/Bill\s+Month\s*[:\s]*([A-Z]{3})[- ](\d{4})/i);if(m){const j=months.indexOf(m[1].toUpperCase())+1;if(j)put('issueMonth',m[2]+'-'+String(j).padStart(2,'0'),src+' · Bill Month')}}
-   if(!values.billDate&&/Bill\s+Date/i.test(t))put('billDate',date(t,new RegExp('Bill\\s+Date\\s*[:\\s]*('+dateRE+')','i')),src);
+   if(values.billDate===undefined&&/Bill\s+Date/i.test(t))put('billDate',date(t,new RegExp('Bill\\s+Date\\s*[:\\s]*('+dateRE+')','i')),src);
+   if(!values.billNumber){const m=t.match(/\bBill\s*(?:No\.?|Number)\s*[:#]\s*([A-Z0-9\/-]{4,32})/i);if(m)put('billNumber',m[1].trim(),src)}
+   if(!values.consumerNumber){const m=t.match(/\b(?:Account|Consumer|Connection)\s*(?:ID|No\.?|Number)\s*[:#]\s*([A-Z0-9\/-]{5,32})/i);if(m)put('consumerNumber',m[1].trim(),src)}
    if(!values.dueDate&&/Due\s+Date\s*:/i.test(t))put('dueDate',date(t,new RegExp('Due\\s+Date\\s*:\\s*('+dateRE+')','i')),src);
    if(values.netBilled===undefined){const m=t.match(new RegExp('Net\\s+Billed\\s+Units?\\s*(?:\\d+\\s*)?:\\s*('+N+')\\s*(?:KWH|KVAH)','i'));if(m)put('netBilled',number(m[1]),src+' · Net Billed Unit')}
    if(values.meter===undefined){const m=t.match(/Connection\s+Type\s*:\s*(SMART\s+POSTPAID|SMART\s+PREPAID|POSTPAID|PREPAID)/i);if(m)put('meter',norm(m[1]).toUpperCase(),src+' · Connection Type')}

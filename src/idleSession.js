@@ -1,4 +1,5 @@
 const timeout = 15 * 60 * 1000;
+const warningLead = 2 * 60 * 1000;
 const key = 'electricity-bill-tracker:idle';
 
 // Only for grouping activity, never for authorizing access. Supabase rotates
@@ -12,8 +13,9 @@ function sessionId(session) {
   return `${session.user.id}:${session.user.last_sign_in_at || ''}`;
 }
 
-export function watchIdleSession(auth, onChange, browser = window) {
-  let current, id, last, expired = false, timer, stopped = false;
+export function watchIdleSession(auth, onChange, browser = window, options = {}) {
+  const onWarning = typeof options?.onWarning === 'function' ? options.onWarning : null;
+  let current, id, last, expired = false, warned = false, timer, warnTimer, stopped = false;
   function read() {
     try { return JSON.parse(browser.localStorage.getItem(key)); }
     catch { return null; }
@@ -21,6 +23,13 @@ export function watchIdleSession(auth, onChange, browser = window) {
   function save() {
     try { browser.localStorage.setItem(key, JSON.stringify({id, last, expired})); }
     catch { /* Keep enforcing the in-memory deadline when storage is blocked. */ }
+  }
+  function clearWarning() {
+    browser.clearTimeout(warnTimer);
+    if (warned) {
+      warned = false;
+      onWarning?.(false, 0);
+    }
   }
 
   function check(event) {
@@ -32,15 +41,18 @@ export function watchIdleSession(auth, onChange, browser = window) {
       // Another login replaced this session. Never sign out its owner.
       current = null;
       browser.clearTimeout(timer);
+      clearWarning();
       onChange('SIGNED_OUT', null, false);
       return;
     }
     if (Number.isSafeInteger(shared?.last)) last = Math.max(last, shared.last);
     browser.clearTimeout(timer);
+    browser.clearTimeout(warnTimer);
     if (shared?.expired || last > now || now - last >= timeout) {
       expired = true;
       if (!shared?.expired) save();
       current = null;
+      clearWarning();
       onChange('SIGNED_OUT', null, true);
       // Leave the auth callback before calling Supabase. Keep the UI locked
       // even if revocation fails offline, including across reloads.
@@ -55,8 +67,36 @@ export function watchIdleSession(auth, onChange, browser = window) {
     if (event?.isTrusted && activity.includes(event.type) && !browser.document.hidden) {
       last = now;
       save();
+      clearWarning();
     }
-    timer = browser.setTimeout(check, timeout - (now - last));
+    const remaining = timeout - (now - last);
+    if (onWarning) {
+      if (remaining <= warningLead) {
+        if (!warned) {
+          warned = true;
+          onWarning(true, remaining);
+        }
+      } else {
+        clearWarning();
+        warnTimer = browser.setTimeout(() => {
+          if (stopped || !current || expired) return;
+          const r = timeout - (Date.now() - last);
+          if (r <= warningLead && r > 0) {
+            warned = true;
+            onWarning(true, r);
+          }
+        }, remaining - warningLead);
+      }
+    }
+    timer = browser.setTimeout(check, remaining);
+  }
+
+  function continueSession() {
+    if (!current || expired || stopped) return;
+    last = Date.now();
+    save();
+    clearWarning();
+    check();
   }
 
   const activity = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'input', 'click'];
@@ -67,6 +107,7 @@ export function watchIdleSession(auth, onChange, browser = window) {
     if (stopped) return;
     if (!session) {
       browser.clearTimeout(timer);
+      clearWarning();
       current = null;
       const shared = read();
       if (shared?.id === id && shared?.expired) expired = true;
@@ -86,11 +127,14 @@ export function watchIdleSession(auth, onChange, browser = window) {
     check();
     if (current) onChange(event, session, false);
   });
-  return () => {
+  const stop = () => {
     stopped = true;
     browser.clearTimeout(timer);
+    browser.clearTimeout(warnTimer);
     subscription.unsubscribe();
     for (const type of events) browser.removeEventListener(type, check, true);
     browser.document.removeEventListener('visibilitychange', check);
   };
+  stop.continueSession = continueSession;
+  return stop;
 }

@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {billMetrics,difference,metrics,choosePair,chartDomain,comparisonBills} from './comparison.js';
 import {monthNames} from './ledger.js';
+import EmptyState from './EmptyState.jsx';
 import './BillComparison.css';
 
 const formatNumber=n=>n.toLocaleString('en-IN',{maximumFractionDigits:2});
@@ -106,7 +107,7 @@ export default function BillComparison({bills,cycle,Dropdown,Icon,onEdit,onAdd})
  const sorted=comparisonBills(bills,cycle);
  const a=sorted.find(x=>x.month===selectedA)||sorted.find(x=>x.month===initialA);
  const b=sorted.find(x=>x.month===selectedB)||sorted.find(x=>x.month===initialB);
- if(sorted.length<2)return <section className="panel cmp-empty"><span className="icon-box green"><Icon name="compare"/></span><h2>Compare your monthly bills</h2><p className="muted">Add at least two final monthly bills in the selected annual cycle to compare energy, surplus and charges.</p><button onClick={onAdd}><Icon name="plus" size={16}/> Add a bill</button></section>;
+ if(sorted.length<2)return <section className="panel"><EmptyState kind="compare" title="Record at least two bills in this cycle to compare them." description="Add final monthly bills in Monthly bills to compare energy, surplus and charges side by side." actionLabel="Add a bill" onAction={onAdd} actionVariant="primary"/></section>;
  const am=billMetrics(a),bm=billMetrics(b),same=a.month===b.month;
  const months=[...new Set(sorted.map(x=>x.month))].reverse();
  const energy=metrics.filter(x=>x.group==='energy'),charges=metrics.filter(x=>x.group==='charges');
