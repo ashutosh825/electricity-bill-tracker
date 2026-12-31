@@ -78,7 +78,7 @@ function main() {
    console.error('CHANGELOG.md does not exist. Run "npm run changelog" to generate it.');
    process.exit(1);
   }
-  if (current !== expected) {
+  if (current.replace(/\r\n/g, "\n") !== expected) {
    console.error('CHANGELOG.md is out of sync with src/officialUpdates.js. Run "npm run changelog" to regenerate it.');
    process.exit(1);
   }

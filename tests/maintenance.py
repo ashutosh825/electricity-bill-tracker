@@ -4,6 +4,7 @@ and playwright install chromium. All requests are intercepted. No production cre
 import os
 import subprocess
 import tempfile
+import warnings
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -92,7 +93,9 @@ def run(page, root):
         else:
             assert file.suggested_filename.endswith('.xlsx')
             with open(file.path(),'rb') as stream:
-                sheet = openpyxl.load_workbook(stream).active
+                with warnings.catch_warnings():
+                    warnings.filterwarnings("error", message="Workbook contains no default style.*")
+                    sheet = openpyxl.load_workbook(stream).active
                 assert any(342.5 in row for row in sheet.values)
     # Server accepted the first amount but the browser never received confirmation.
     page.locator('tr[data-month="2026-03"] .records-edit').click()
@@ -114,7 +117,7 @@ def run(page, root):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
-        subprocess.run(['npm','run','build','--','--outDir',tmp],check=True,
+        subprocess.run(['node', 'node_modules/vite/bin/vite.js', 'build', '--outDir', tmp],check=True,
                        env=dict(os.environ,VITE_SUPABASE_URL=API,VITE_SUPABASE_ANON_KEY='fixture'))
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
         run(browser.new_page(viewport={'width':1440,'height':900}),Path(tmp).resolve())

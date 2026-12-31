@@ -156,7 +156,7 @@ def wait_for_server():
 
 def main():
     proc = subprocess.Popen(
-        ["npx", "vite", "preview", "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"],
+        ["node", "node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -252,7 +252,21 @@ def main():
             page.wait_for_selector(".cmp-workspace", timeout=5000)
             page.goto(BASE_URL + "/?tab=updates", wait_until="networkidle")
             page.wait_for_selector(".official-feed", timeout=5000)
-            assert "Smarter insights, annual reports and a more reliable experience" in page.locator(".official-feed").inner_text()
+            releases = json.loads(subprocess.check_output([
+                "node", "--input-type=module", "-e",
+                "import {officialUpdates} from './src/officialUpdates.js'; console.log(JSON.stringify(officialUpdates))"
+            ], encoding="utf-8"))
+            versions = ["v" + release["version"] for release in releases]
+            assert versions[0] in page.locator(".footer-version-link").inner_text()
+            badges = page.locator(".official-version")
+            assert badges.all_inner_texts() == versions[:3]
+            assert releases[0]["title"] in page.locator(".official-feed").inner_text()
+            for label, count in [("Show more", 6), ("Show more", 10), ("Show less", 3)]:
+                page.get_by_role("button", name=label, exact=True).click()
+                assert badges.all_inner_texts() == versions[:count]
+            page.locator(".official-history-toggle").click()
+            page.wait_for_url("**history=all*")
+            assert badges.all_inner_texts() == versions
 
             # Preferences unsaved changes warning
             page.goto(BASE_URL + "/?tab=preferences", wait_until="networkidle")

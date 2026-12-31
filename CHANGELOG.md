@@ -4,7 +4,15 @@ A complete chronological history of application improvements, features, bug fixe
 
 Historical versions before v1.8.3 were assigned retrospectively.
 
-Current version: v1.8.3
+Current version: v1.8.4
+
+## v1.8.4 — 2026-12-31
+
+### Improved Excel report compatibility
+
+Category: Website
+
+Annual Excel reports now include a default workbook style so spreadsheet readers can open them without supplying a fallback style. This release also improves Windows testing, checks the release history display and pins dependencies for repeatable builds.
 
 ## v1.8.3 — 2026-12-31
 

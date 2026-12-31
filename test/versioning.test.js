@@ -99,7 +99,7 @@ test('CHANGELOG.md generation is deterministic, synchronised, and contains every
  const first = renderChangelog(officialUpdates);
  const second = renderChangelog(officialUpdates);
  assert.equal(first, second);
- assert.equal(changelog, first);
+ assert.equal(changelog.replace(/\r\n/g, "\n"), first);
  for (const u of allOfficialUpdates(officialUpdates)) {
   assert.ok(changelog.includes(`## v${u.version} — ${u.date}`), `Missing heading for v${u.version}`);
   assert.ok(changelog.includes(`### ${u.title}`), `Missing title for v${u.version}`);
