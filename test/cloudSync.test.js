@@ -220,3 +220,29 @@ test('nextMonotonicTimestamp advances even when clock is behind previous server 
  assert.ok(Date.parse(next) > Date.parse(prev));
  assert.equal(canonicalJson({ b: 2, a: 1 }), canonicalJson({ a: 1, b: 2 }));
 });
+
+for (const firstSave of [false,true]) {
+ test('lost response then edited draft saves the new amount, first save: '+firstSave, async()=>{
+  const previous = firstSave ? null : '2026-12-30T10:00:00.000Z';
+  const attemptedPayload = structuredClone(baseLedger);
+  attemptedPayload.bills[0].amount = 450;
+  const nextPayload = structuredClone(attemptedPayload);
+  nextPayload.bills[0].amount = 475;
+  const updated_at = '2026-12-30T10:03:00.000Z';
+  const client = makeMockSupabase({user_id:'u1',payload:attemptedPayload,updated_at});
+  const recon = await reconcileLedgerWrite({client,uid:'u1',expectedUpdatedAt:previous,attemptedPayload,nextPayload,basePayload:baseLedger});
+  assert.equal(recon.status,'resume');
+  const result = await saveCloudLedgerAtomic({client,uid:'u1',basePayload:recon.payload,expectedUpdatedAt:recon.updatedAt,nextPayload});
+  assert.equal(result.status,'saved');
+  assert.equal(result.payload.bills[0].amount,475);
+ });
+}
+
+test('matching timestamp with different cloud contents cannot confirm a timed-out save',async()=>{
+ const updated_at='2026-12-30T10:03:00.000Z';
+ const client=makeMockSupabase({user_id:'u1',payload:baseLedger,updated_at});
+ const attemptedPayload=structuredClone(baseLedger);
+ attemptedPayload.bills[0].amount=4567;
+ const result=await reconcileLedgerWrite({client,uid:'u1',expectedUpdatedAt:null,attemptedUpdatedAt:updated_at,attemptedPayload,basePayload:baseLedger});
+ assert.equal(result.status,'conflict');
+});

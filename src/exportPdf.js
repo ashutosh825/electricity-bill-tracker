@@ -81,12 +81,15 @@ export async function buildPdfDocument(report, months) {
   16.5,
   { align: 'right' }
  );
- const distLabel = safePdfText(`${report.distributor}  •  ${report.solarCapacity} kW`, hasUnicode);
+ const label = `${report.distributor}  •  ${report.solarCapacity} kW`;
  const distMaxW = (pageW - margin * 2) * 0.44;
- const distText = doc.getTextWidth(distLabel) > distMaxW
-  ? safePdfText(`${String(report.distributor || '').slice(0, 46)}…  •  ${report.solarCapacity} kW`, hasUnicode)
-  : distLabel;
- doc.text(distText, pageW - margin - 5, 23.5, { align: 'right' });
+ const distLabel = safePdfText(label, hasUnicode);
+ if (label.search(SAFE_CHAR_RE) !== -1 || doc.getTextWidth(distLabel) > distMaxW) {
+  const {drawDistributor} = await import('./pdfLabel.js');
+  await drawDistributor(doc, label, pageW-margin-5, 23.5, distMaxW);
+ } else {
+  doc.text(distLabel, pageW-margin-5, 23.5, {align:'right'});
+ }
 
  // Compact summary strip
  const t = report.finalTotals;

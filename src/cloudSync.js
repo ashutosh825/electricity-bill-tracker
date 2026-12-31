@@ -183,15 +183,12 @@ export async function readCloudLedger(client, uid) {
  * Reconcile an uncertain write outcome (e.g., timeout or dropped response).
  * Never re-writes blindly; verifies whether the server actually committed the write.
  */
-export async function reconcileLedgerWrite({ client, uid, expectedUpdatedAt, attemptedUpdatedAt, attemptedPayload, basePayload }) {
+export async function reconcileLedgerWrite({ client, uid, expectedUpdatedAt, attemptedPayload, basePayload, nextPayload = attemptedPayload }) {
  const remote = await readCloudLedger(client, uid);
- if (
-  remote.exists &&
-  (timestampsEqual(remote.updatedAt, attemptedUpdatedAt) ||
-   canonicalJson(remote.payload) === canonicalJson(attemptedPayload))
- ) {
+ // Timestamps alone cannot distinguish simultaneous writes from different devices.
+ if (remote.exists && canonicalJson(remote.payload) === canonicalJson(attemptedPayload)) {
   return {
-   status: 'confirmed',
+   status: canonicalJson(nextPayload) === canonicalJson(remote.payload) ? 'confirmed' : 'resume',
    payload: remote.payload,
    updatedAt: remote.updatedAt
   };
@@ -202,7 +199,7 @@ export async function reconcileLedgerWrite({ client, uid, expectedUpdatedAt, att
    status: 'conflict',
    serverPayload: null,
    serverUpdatedAt: null,
-   diff: analyzeLedgerConflict(basePayload, attemptedPayload, { version: 1, bills: [], updates: [], settings: {} })
+   diff: analyzeLedgerConflict(basePayload, nextPayload, { version: 1, bills: [], updates: [], settings: {} })
   };
  }
  if (expectedUpdatedAt !== null && timestampsEqual(remote.updatedAt, expectedUpdatedAt)) {
@@ -212,7 +209,7 @@ export async function reconcileLedgerWrite({ client, uid, expectedUpdatedAt, att
   status: 'conflict',
   serverPayload: remote.payload,
   serverUpdatedAt: remote.updatedAt,
-  diff: analyzeLedgerConflict(basePayload, attemptedPayload, remote.payload)
+  diff: analyzeLedgerConflict(basePayload, nextPayload, remote.payload)
  };
 }
 
@@ -251,7 +248,7 @@ export async function saveCloudLedgerAtomic({
      diff: analyzeLedgerConflict(basePayload, nextPayload, remote.payload)
     };
    }
-   return { status: 'error', error, uncertain: false, attemptedUpdatedAt };
+   return { status: 'error', error, uncertain: true, attemptedUpdatedAt };
   }
   const confirmedAt = (Array.isArray(data) ? data[0]?.updated_at : data?.updated_at) || attemptedUpdatedAt;
   return { status: 'saved', payload: nextPayload, updatedAt: confirmedAt };
