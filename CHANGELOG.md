@@ -4,7 +4,15 @@ A complete chronological history of application improvements, features, bug fixe
 
 Historical versions before v1.8.3 were assigned retrospectively.
 
-Current version: v1.8.5
+Current version: v1.8.6
+
+## v1.8.6 — 2026-12-31
+
+### More reliable sign-in and session protection
+
+Category: Website
+
+Session verification now completes before your dashboard loads, helping prevent incorrect workspace setup screens. Temporary connection interruptions are handled more reliably, and improved session checks help protect your saved bills when switching between devices.
 
 ## v1.8.5 — 2026-12-31
 

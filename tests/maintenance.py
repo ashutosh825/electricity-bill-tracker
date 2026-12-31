@@ -25,6 +25,13 @@ def run(page, root):
     calls = []
     writes = []
     row = dict(payload=data, updated_at='2026-12-01T00:00:00Z')
+    import base64, json as _json
+    def _mock_jwt(uid, sid):
+        enc = lambda o: base64.urlsafe_b64encode(_json.dumps(o).encode()).decode().rstrip('=')
+        return f"{enc({'alg':'HS256','typ':'JWT'})}.{enc({'sub':uid,'session_id':sid,'role':'authenticated'})}.sig"
+    mock_sid = '00000000-0000-4000-8000-0000000000aa'
+    mock_token = _mock_jwt(user['id'], mock_sid)
+    logout_urls = []
     def intercept(route):
         req = route.request
         path = urlsplit(req.url).path
@@ -37,12 +44,17 @@ def run(page, root):
             return route.abort()
         calls.append(path)
         if path == '/auth/v1/token':
-            return route.fulfill(json=dict(access_token='mock', refresh_token='mock-refresh',
+            return route.fulfill(json=dict(access_token=mock_token, refresh_token='mock-refresh',
                                            expires_in=3600, token_type='bearer', user=user))
         if path == '/auth/v1/user':
             return route.fulfill(json=user)
         if path == '/auth/v1/logout':
+            logout_urls.append(req.url)
             return route.fulfill(status=204)
+        if path == '/rest/v1/rpc/register_active_session':
+            return route.fulfill(json={'status': 'active', 'replaced_previous': False})
+        if path == '/rest/v1/rpc/check_active_session':
+            return route.fulfill(json='active')
         if path == '/rest/v1/solar_ledgers' and req.method == 'GET':
             assert user['id'] in req.url
             if failures:
@@ -69,6 +81,7 @@ def run(page, root):
     page.locator('form').get_by_role('button',name='Sign in',exact=True).click()
     page.get_by_role('button',name='Retry').first.click()
     page.locator('.shell').wait_for()
+    assert calls.index('/rest/v1/rpc/register_active_session') < calls.index('/rest/v1/solar_ledgers'), f'Registration must precede solar_ledgers! calls={calls}'
     page.reload()
     page.locator('.shell').wait_for()
     assert calls.count('/auth/v1/token') == 1
@@ -110,6 +123,7 @@ def run(page, root):
     page.locator('.signout').click()
     page.locator('input[type=email]').wait_for()
     assert '/auth/v1/logout' in calls
+    assert any('scope=local' in u for u in logout_urls), f'Expected local logout scope, got {logout_urls}'
     page.reload()
     page.locator('input[type=email]').wait_for()
     assert not page.locator('.shell').count()

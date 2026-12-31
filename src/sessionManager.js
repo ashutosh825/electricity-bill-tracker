@@ -4,6 +4,10 @@
  * Never logs or persists raw JWTs, passwords, or refresh tokens.
  */
 
+export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000];
+
+const ACTIVE_WRITE_OUTCOMES = new Set(['active']);
+
 function base64UrlDecode(segment) {
  if (!segment || typeof segment !== 'string') return null;
  try {
@@ -38,6 +42,14 @@ export function extractJwtSessionId(accessToken) {
 }
 
 /**
+ * Stable composite identity for an authenticated session (user + session ID).
+ */
+export function sessionIdentityKey(uid, sessionId) {
+ if (!uid || !sessionId) return null;
+ return `${String(uid).trim().toLowerCase()}:${String(sessionId).trim().toLowerCase()}`;
+}
+
+/**
  * Determine whether two auth state events belong to the exact same session
  * (e.g., multiple tabs, token refresh, focus, reload) versus a genuinely new login.
  */
@@ -47,9 +59,17 @@ export function isSameSession(knownSessionId, nextSessionId) {
 }
 
 /**
+ * Strictly decide whether a protected cloud write is permitted.
+ * Only a confirmed 'active' outcome allows writes.
+ */
+export function isCloudWritePermitted(outcome) {
+ return ACTIVE_WRITE_OUTCOMES.has(outcome);
+}
+
+/**
  * Distinguish confirmed server-side session replacement from transient network,
- * expired auth, or unrelated errors so temporary outages never show a false
- * "signed in from another session" popup.
+ * expired auth, unavailable RPC, or unrelated errors so temporary outages never
+ * show a false "signed in from another session" popup.
  */
 export function classifySessionCheckResult({ status, error, offline = false }) {
  if (offline) return 'offline';
@@ -59,10 +79,13 @@ export function classifySessionCheckResult({ status, error, offline = false }) {
   if (code === 'PGRST202' || code === '42883' || /could not find the function|does not exist/i.test(msg)) {
    return 'unavailable';
   }
-  if (code === '42501' || /jwt expired|auth session missing|session_not_found/i.test(msg)) {
+  if (code === '42501' || /jwt expired|auth session missing|session_not_found|invalid token/i.test(msg)) {
    return 'expired';
   }
-  if (/failed to fetch|network|timeout|timed out|offline|load failed|connection/i.test(msg)) {
+  if (/failed to fetch|network|timeout|timed out|offline|load failed|connection|aborted/i.test(msg)) {
+   return 'network_error';
+  }
+  if (Number(error?.status || error?.statusCode) >= 500 || code.startsWith('5')) {
    return 'network_error';
   }
   return 'error';
@@ -75,18 +98,57 @@ export function classifySessionCheckResult({ status, error, offline = false }) {
 }
 
 /**
+ * User-friendly copy for non-active session verification states.
+ * Never leaks raw database error text, tokens, or stack traces.
+ */
+export function formatSessionErrorCopy(outcome) {
+ if (outcome === 'unavailable') {
+  return {
+   title: 'Unable to verify your session',
+   message: 'The session verification service is temporarily unavailable. Please try again in a moment.',
+   canRetry: true
+  };
+ }
+ if (outcome === 'expired') {
+  return {
+   title: 'Your session has expired',
+   message: 'Please sign in again to continue managing your electricity records.',
+   canRetry: false
+  };
+ }
+ if (outcome === 'offline') {
+  return {
+   title: 'Unable to verify your session',
+   message: "You're offline. We couldn't connect to the server to verify your session. Please check your internet connection and try again.",
+   canRetry: true
+  };
+ }
+ return {
+  title: 'Unable to verify your session',
+  message: "We couldn't connect to the server to verify your session. Please check your internet connection and try again.",
+  canRetry: true
+ };
+}
+
+/**
  * Register the current Supabase session with the server-authoritative RPC.
  * Never passes client-supplied user IDs, session IDs, or timestamps.
  */
-export async function registerActiveSession(client) {
- const { data, error } = await client.rpc('register_active_session');
- if (error) return { ok: false, outcome: classifySessionCheckResult({ error }) };
- const status = data?.status;
- return {
-  ok: status === 'active',
-  outcome: status === 'active' ? 'active' : status === 'replaced' ? 'replaced' : 'expired',
-  replacedPrevious: !!data?.replaced_previous
- };
+export async function registerActiveSession(client, { offline = false } = {}) {
+ if (offline) return { ok: false, outcome: 'offline', replacedPrevious: false };
+ try {
+  const { data, error } = await client.rpc('register_active_session');
+  if (error) return { ok: false, outcome: classifySessionCheckResult({ error }), replacedPrevious: false };
+  const status = data?.status;
+  const outcome = classifySessionCheckResult({ status });
+  return {
+   ok: outcome === 'active',
+   outcome,
+   replacedPrevious: !!data?.replaced_previous
+  };
+ } catch (error) {
+  return { ok: false, outcome: classifySessionCheckResult({ error }), replacedPrevious: false };
+ }
 }
 
 /**
@@ -94,29 +156,43 @@ export async function registerActiveSession(client) {
  */
 export async function checkActiveSession(client, { offline = false } = {}) {
  if (offline) return { outcome: 'offline' };
- const { data, error } = await client.rpc('check_active_session');
- if (error) return { outcome: classifySessionCheckResult({ error }) };
- return { outcome: classifySessionCheckResult({ status: data }) };
+ try {
+  const { data, error } = await client.rpc('check_active_session');
+  if (error) return { outcome: classifySessionCheckResult({ error }) };
+  return { outcome: classifySessionCheckResult({ status: data }) };
+ } catch (error) {
+  return { outcome: classifySessionCheckResult({ error }) };
+ }
 }
 
 /**
- * Safely sign out ONLY the local replaced session, and ONLY if the currently
- * stored browser auth session still matches `replacedSessionId`.
- * Prevents an older tab from accidentally clearing a newer login established
- * in another tab sharing browser storage.
+ * Safely sign out ONLY the local session identified by `expectedSessionId`.
+ * Prevents an older tab or session from ever terminating a newer authorised
+ * session that has already replaced it in shared browser storage.
  */
-export async function signOutIfReplacedLocal({ client, replacedSessionId }) {
- if (!client?.auth || !replacedSessionId) return { signedOut: false, reason: 'missing_session' };
+export async function signOutCurrentSession({ client, expectedSessionId } = {}) {
+ if (!client?.auth) return { signedOut: false, reason: 'missing_client' };
  try {
-  const { data } = await client.auth.getSession();
-  const currentStoredSid = extractJwtSessionId(data?.session?.access_token);
-  if (currentStoredSid && !isSameSession(currentStoredSid, replacedSessionId)) {
-   // Storage was already updated to a newer authorised session in another tab.
-   return { signedOut: false, reason: 'newer_session_present' };
+  if (expectedSessionId) {
+   const { data } = await client.auth.getSession();
+   const currentStoredSid = extractJwtSessionId(data?.session?.access_token);
+   if (currentStoredSid && !isSameSession(currentStoredSid, expectedSessionId)) {
+    return { signedOut: false, reason: 'newer_session_present' };
+   }
   }
   await client.auth.signOut({ scope: 'local' });
-  return { signedOut: true, reason: 'replaced_local_cleared' };
+  return { signedOut: true, reason: 'local_cleared' };
  } catch {
   return { signedOut: false, reason: 'signout_error' };
  }
+}
+
+/**
+ * Backward-compatible wrapper used when a session is confirmed replaced.
+ */
+export async function signOutIfReplacedLocal({ client, replacedSessionId }) {
+ if (!replacedSessionId) return { signedOut: false, reason: 'missing_session' };
+ const res = await signOutCurrentSession({ client, expectedSessionId: replacedSessionId });
+ if (res.signedOut) return { signedOut: true, reason: 'replaced_local_cleared' };
+ return res;
 }
