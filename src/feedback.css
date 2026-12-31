@@ -10,13 +10,19 @@
 .login-pending i{width:16px;height:16px;border:2px solid #ffffff66;border-top-color:white;border-radius:50%}
 .auth-submit[aria-busy=true]{opacity:1;cursor:progress}
 .flow-wrap{position:relative;min-width:0}
-.flow-hit{cursor:pointer}
-.flow-hit:hover,.flow-hit:focus-visible{fill:#155b4310}
-.flow-hit:focus-visible{stroke:#155b43;stroke-width:1.5;outline:none}
-.flow-tip{pointer-events:none;position:absolute;top:0;width:194px;max-width:100%;padding:10px 12px;background:white;border:1px solid var(--border);box-shadow:0 5px 18px #12362420;border-radius:10px;z-index:3;font-size:12px;font-variant-numeric:tabular-nums}
-.flow-tip strong{display:block;margin-bottom:5px}
-.flow-tip div{display:flex;justify-content:space-between;gap:6px;line-height:1.7}
-.flow-tip b{overflow-wrap:anywhere;text-align:right}
+.flow-hit{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;transition:fill 140ms ease}
+.flow-hit:focus{outline:none}
+.flow-hit:focus:not(:focus-visible),.flow-hit[data-pointer-focus="true"]:focus-visible{outline:none;stroke:none}
+.flow-hit:hover{fill:#155b430d}
+.flow-hit:focus-visible:not([data-pointer-focus="true"]){fill:#155b4312;stroke:#155b43;stroke-width:1.25;stroke-dasharray:3 2;outline:none}
+.flow-tip{pointer-events:none;position:absolute;top:0;left:0;width:max-content;min-width:166px;max-width:min(210px,calc(100% - 12px));padding:9px 11px;background:white;border:1px solid var(--border);box-shadow:0 8px 22px #1236241f;border-radius:10px;z-index:4;font-size:12px;font-variant-numeric:tabular-nums;transition:opacity 120ms ease}
+.flow-tip strong{display:block;margin-bottom:5px;color:#153d2d;font-size:12px}
+.flow-tip div{display:flex;justify-content:space-between;align-items:center;gap:12px;line-height:1.65;color:#4a5e52}
+.flow-tip .flow-tip-label{display:inline-flex;align-items:center;gap:6px}
+.flow-tip .flow-dot{width:7px;height:7px;border-radius:999px;flex-shrink:0}
+.flow-tip .flow-dot-import{background:#377d60}
+.flow-tip .flow-dot-export{background:#e3b650}
+.flow-tip b{overflow-wrap:anywhere;text-align:right;color:#1d2e26}
 .loading-shell aside{display:block}
 .skeleton{border-radius:13px;background:#e4ede6;position:relative;overflow:hidden}
 .brand-placeholder{height:48px;margin-bottom:40px}

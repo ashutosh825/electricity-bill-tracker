@@ -4,7 +4,15 @@ A complete chronological history of application improvements, features, bug fixe
 
 Historical versions before v1.8.3 were assigned retrospectively.
 
-Current version: v1.8.4
+Current version: v1.8.5
+
+## v1.8.5 — 2026-12-31
+
+### Dashboard refinements and single-session account protection
+
+Category: Website
+
+Dashboard numerical counters now animate only on your first visit while chart, sparkline and coverage animations continue to replay. Projected month-end consumption has been removed from Household electricity consumption, the Energy flow chart no longer shows a black selection rectangle on click or tap, the Energy flow summary tooltip now appears beside the hovered bars, and mobile Energy snapshot cards are more compact and evenly aligned. Your account now stays active on one login session at a time, automatically signing out an earlier session with a clear notification when a newer login is created.
 
 ## v1.8.4 — 2026-12-31
 

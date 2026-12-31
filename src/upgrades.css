@@ -57,11 +57,14 @@ button[aria-busy="true"] { cursor: progress; }
  }
  .cards article,
  .cards .dashboard-metric {
-  padding: 13px;
+  padding: 12px;
   border-radius: 12px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-content: space-between;
+  row-gap: 7px;
   height: 100%;
+  min-height: 0;
   min-width: 0;
  }
  .cards .metric-label {
@@ -69,9 +72,12 @@ button[aria-busy="true"] { cursor: progress; }
   align-items: center;
   gap: 7px;
   font-size: 12.5px;
-  line-height: 1.25;
-  white-space: normal;
-  min-height: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 0;
  }
  .cards .icon-box {
   width: 28px;
@@ -81,33 +87,43 @@ button[aria-busy="true"] { cursor: progress; }
  }
  .cards .icon-box svg { width: 15px; height: 15px; }
  .cards .metric-value {
-  font-size: clamp(18px, 5.2vw, 24px);
-  line-height: 1.25;
+  font-size: clamp(19px, 5.1vw, 23px);
+  font-weight: 680;
+  line-height: 1.15;
   letter-spacing: -0.6px;
-  margin: 10px 0 6px;
+  margin: 0;
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-word;
  }
  .cards .metric-value small {
   font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
   margin-left: 2px;
  }
  .cards .metric-bottom {
-  margin-top: auto;
+  margin-top: 0;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 6px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
   font-size: 11px;
-  line-height: 1.3;
-  min-height: 24px;
+  line-height: 1.25;
+  min-height: 0;
+ }
+ .cards .metric-bottom span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
  }
  .cards .spark {
-  width: 44px;
-  height: 20px;
-  flex-shrink: 0;
+  display: none;
+ }
+}
+@media (max-width: 360px) {
+ .cards .metric-label {
+  white-space: normal;
  }
 }
 /* Single-column fallback only on ultra-narrow viewports (e.g., 320px) */
@@ -701,39 +717,7 @@ html[data-motion="off"] .back-to-top { transition: none; }
  .export-trigger { min-height: 44px; padding: 8px 13px; }
 }
 
-/* --- 15. Projected month-end consumption callout --- */
-.projection-pill {
- display: flex;
- align-items: center;
- justify-content: space-between;
- gap: 12px;
- padding: 10px 13px;
- border-radius: 9px;
- background: #f2f7f2;
- border: 1px dashed #b9d3bd;
- margin-top: 2px;
-}
-.projection-pill > div { min-width: 0; }
-.projection-pill-label {
- font-size: 11.5px;
- font-weight: 700;
- color: #2d5e45;
-}
-.projection-pill-sub {
- font-size: 11px;
- color: var(--muted);
- margin-top: 2px;
-}
-.projection-pill-value {
- font-size: 16px;
- font-weight: 720;
- color: #155b43;
- white-space: nowrap;
- font-variant-numeric: tabular-nums;
-}
-@media (max-width: 480px) {
- .projection-pill { flex-direction: column; align-items: flex-start; gap: 4px; }
-}
+/* --- 15. Projected month-end consumption removed in v1.8.5 --- */
 
 /* --- 16. Chunk error & lazy fallback --- */
 .chunk-error-panel {
@@ -912,54 +896,7 @@ html[data-motion="off"] .empty-art { animation: none !important; }
  .conflict-actions button { flex: 1 1 calc(50% - 4px); min-height: 44px; white-space: normal; }
 }
 
-/* --- 22. Month dashboard projection callout & print controls --- */
-.month-projection-card {
- display: flex;
- align-items: center;
- justify-content: space-between;
- gap: 14px;
- padding: 12px 14px;
- margin-top: 14px;
- border-radius: 10px;
- background: #f3f8f3;
- border: 1px dashed #b6d1ba;
-}
-.month-projection-head {
- display: flex;
- align-items: center;
- gap: 8px;
- font-size: 12px;
- font-weight: 700;
- color: #21573f;
- margin-bottom: 3px;
-}
-.estimate-badge {
- display: inline-flex;
- align-items: center;
- padding: 2px 7px;
- border-radius: 999px;
- font-size: 10px;
- font-weight: 700;
- text-transform: uppercase;
- letter-spacing: 0.4px;
- background: #e1efe3;
- color: #155b43;
-}
-.month-projection-sub {
- font-size: 11.5px;
- color: var(--muted);
- line-height: 1.4;
-}
-.month-projection-value {
- font-size: 19px;
- font-weight: 730;
- color: #155b43;
- white-space: nowrap;
- font-variant-numeric: tabular-nums;
-}
-@media (max-width: 480px) {
- .month-projection-card { flex-direction: column; align-items: flex-start; gap: 6px; }
-}
+/* --- 22. Print controls --- */
 .month-banner-actions {
  display: flex;
  gap: 8px;
@@ -1086,5 +1023,48 @@ html[data-motion="off"] .official-view-transition {
   min-height: 36px;
  }
 }
+
+/* --- Session Replaced Blocking Dialog (prepared for Change 6 activation) --- */
+.session-replaced-dialog {
+ width: min(410px, calc(100vw - 28px));
+ padding: 26px 24px 24px;
+ text-align: center;
+}
+.session-replaced-body {
+ display: grid;
+ justify-items: center;
+ gap: 12px;
+}
+.session-replaced-icon {
+ width: 48px;
+ height: 48px;
+ border-radius: 14px;
+ display: grid;
+ place-items: center;
+ background: #edf5ee;
+ color: #155b43;
+}
+.session-replaced-body h2 {
+ margin: 2px 0 0;
+ font-size: 21px;
+ letter-spacing: -0.4px;
+ color: #153d2d;
+}
+.session-replaced-body p {
+ margin: 0;
+ color: var(--muted);
+ font-size: 13.5px;
+ line-height: 1.55;
+ max-width: 34ch;
+}
+.session-replaced-actions {
+ width: 100%;
+ margin-top: 6px;
+}
+.session-replaced-actions button {
+ width: 100%;
+ min-height: 44px;
+}
+
 
 

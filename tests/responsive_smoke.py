@@ -186,10 +186,9 @@ def main():
             page.goto(BASE_URL + "/?tab=dashboard", wait_until="networkidle")
             page.wait_for_selector(".cards .dashboard-metric")
 
-            # Verify MoM comparison strip & Month-end projection
+            # Verify MoM comparison strip present and removed month-end projection absent
             assert page.locator(".mom-strip").is_visible(), "MoM strip missing"
-            assert page.locator(".projection-pill").is_visible(), "Projected month-end consumption missing"
-            assert "342.5" in page.locator(".projection-pill").inner_text() or "353" in page.locator(".projection-pill").inner_text(), "Projected consumption value unexpected"
+            assert page.locator(".projection-pill").count() == 0, "Projected month-end consumption should be removed"
 
             # 3. Viewport matrix for horizontal overflow & Energy snapshot columns
             for w, h in VIEWPORTS:

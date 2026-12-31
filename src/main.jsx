@@ -23,15 +23,19 @@ import './upgrades.css';
 import './print.css';
 import {ToastProvider,useToast} from './Toast.jsx';
 import AnimatedNumber from './AnimatedNumber.jsx';
+import {setCounterScope} from './numberMotion.js';
+import {computeTooltipPosition} from './tooltipPosition.js';
 import BackToTop from './BackToTop.jsx';
 import EmptyState from './EmptyState.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import ConflictDialog from './ConflictDialog.jsx';
+import SessionReplacedDialog from './SessionReplacedDialog.jsx';
+import {useActiveSession} from './useActiveSession.js';
 import ChunkErrorBoundary from './ErrorBoundary.jsx';
 import {useConnectivity} from './useConnectivity.js';
 import {buildRouteSearch,cycleYearForMonth,isAuthCallbackUrl,parseRoute} from './urlNav.js';
 import {APP_VERSION,formatAppVersion} from './version.js';
-import {missingBillMonths,momComparison,projectedMonthEndConsumption} from './analytics.js';
+import {missingBillMonths,momComparison} from './analytics.js';
 import {detectDuplicateBill,mergePreservingOptional} from './duplicateCheck.js';
 import {buildAnnualExportData} from './exportReport.js';
 import {classifyError} from './errors.js';
@@ -73,37 +77,87 @@ function flowValues(b){
 }
 function EnergyChart({months,rows,range}){
  const [chart,visible]=useViewportMotion();
- const [tip,setTip]=useState(null);
+ const [tip,setTip]=useState(null); // { month, left, top, placement }
  const wrapper=React.useRef(null);
- function reveal(event,b){
-  const bounds=wrapper.current.getBoundingClientRect(),hit=event.currentTarget.getBoundingClientRect();
-  const center=hit.left+hit.width/2-bounds.left;
-  setTip({month:b.month,left:center>bounds.width/2?0:Math.max(0,bounds.width-194)});
+ const tipRef=React.useRef(null);
+ const pointerFocusRef=React.useRef(false);
+ const activeMonthRef=React.useRef(null);
+ const barGroupRefs=React.useRef(new Map());
+
+ const positionFor=React.useCallback((month)=>{
+  const wrapEl=wrapper.current;
+  const grpEl=barGroupRefs.current.get(month);
+  if(!wrapEl||!grpEl)return;
+  const wb=wrapEl.getBoundingClientRect();
+  const hitEl=grpEl.querySelector('.flow-hit');
+  const bars=[...grpEl.querySelectorAll('.energy-bar')];
+  if(!hitEl)return;
+  const hb=hitEl.getBoundingClientRect();
+  const barRects=bars.map(el=>el.getBoundingClientRect()).filter(r=>r.width>0);
+  const topRectY=barRects.length?Math.min(...barRects.map(r=>r.top)):hb.bottom-4;
+  const barLeft=barRects.length?Math.min(...barRects.map(r=>r.left)):hb.left;
+  const barRight=barRects.length?Math.max(...barRects.map(r=>r.right)):hb.right;
+  const tb=tipRef.current?.getBoundingClientRect();
+  const pos=computeTooltipPosition({
+   anchor:{
+    left:hb.left-wb.left,
+    right:hb.right-wb.left,
+    barLeft:barLeft-wb.left,
+    barRight:barRight-wb.left,
+    centerX:((barLeft+barRight)/2)-wb.left,
+    top:hb.top-wb.top,
+    bottom:hb.bottom-wb.top
+   },
+   barTop:topRectY-wb.top,
+   container:{width:wb.width,height:wb.height,viewportTop:wb.top},
+   tooltip:{width:tb?.width||176,height:tb?.height||96}
+  });
+  setTip(prev=>prev&&prev.month===month&&prev.left===pos.left&&prev.top===pos.top&&prev.placement===pos.placement?prev:{month,...pos});
+ },[]);
+
+ function reveal(b){
+  activeMonthRef.current=b.month;
+  // Seed initial position immediately, then refine once tooltip DOM measures cleanly.
+  positionFor(b.month);
  }
+
+ React.useLayoutEffect(()=>{
+  if(tip?.month)positionFor(tip.month);
+ },[tip?.month,positionFor]);
+
  useEffect(()=>{
   if(!tip)return;
-  const hide=()=>setTip(null);
+  const hide=()=>{activeMonthRef.current=null;setTip(null)};
   const outside=e=>{if(!wrapper.current?.contains(e.target))hide()};
   const escape=e=>{if(e.key==='Escape')hide()};
+  const reposition=()=>{if(activeMonthRef.current)positionFor(activeMonthRef.current)};
   document.addEventListener('pointerdown',outside);
   document.addEventListener('keydown',escape);
-  window.addEventListener('resize',hide);
-  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);window.removeEventListener('resize',hide)};
- },[tip]);
+  window.addEventListener('resize',reposition);
+  window.addEventListener('orientationchange',reposition);
+  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);window.removeEventListener('resize',reposition);window.removeEventListener('orientationchange',reposition)};
+ },[tip,positionFor]);
+
  const hovered=rows.find(b=>b.month===tip?.month);
  const values=hovered&&flowValues(hovered);
- const selected=range==='Recorded months'?months.filter(m=>rows.some(b=>b.month===m)):months;const {step,top}=energyFlowScale(rows);return <div className="flow-wrap" ref={wrapper}><div ref={chart} onScroll={()=>setTip(null)} className={'chart-scroll energy-motion'+(visible?' energy-visible':'')}><svg className="energy-chart" viewBox="0 0 720 194" role="group" aria-label="Monthly import and export in kilowatt hours"><text x="8" y="11" className="chart-text">kWh</text>{Array.from({length:top/step+1},(_,i)=>{const y=20+i*step/top*136;return <g key={i}><text x="8" y={y+4} className="chart-text">{top-i*step}</text><line x1="36" x2="710" y1={y} y2={y} stroke="#dfe7df" strokeDasharray={i===top/step?undefined:"2 2"}/></g>})}{selected.map((m,i)=>{const b=rows.find(x=>x.month===m),w=674/Math.max(selected.length,1),x=36+w*(i+.5),bw=Math.min(15,w*.30),a=b?Math.max(0,num(b.import))/top*136:0,c=b?Math.max(0,num(b.export))/top*136:0;const reading=b&&flowValues(b);return <g key={m}>{b?<><rect className="energy-bar" style={{animationDelay:Math.min(i,11)*18+"ms"}} x={x-bw-2} y={156-a} width={bw} height={a} rx="3" fill="#377d60"></rect><rect className="energy-bar" style={{animationDelay:Math.min(i,11)*18+35+"ms"}} x={x+2} y={156-c} width={bw} height={c} rx="3" fill="#e3b650"></rect>
- <rect className="flow-hit" x={x-w/2+1} y={20} width={w-2} height={136} fill="transparent" tabIndex={0} role="button"
+ const selected=range==='Recorded months'?months.filter(m=>rows.some(b=>b.month===m)):months;
+ const {step,top}=energyFlowScale(rows);
+ return <div className="flow-wrap" ref={wrapper}><div ref={chart} onScroll={()=>{if(activeMonthRef.current)positionFor(activeMonthRef.current)}} className={'chart-scroll energy-motion'+(visible?' energy-visible':'')}><svg className="energy-chart" viewBox="0 0 720 194" role="group" aria-label="Monthly import and export in kilowatt hours"><text x="8" y="11" className="chart-text">kWh</text>{Array.from({length:top/step+1},(_,i)=>{const y=20+i*step/top*136;return <g key={i}><text x="8" y={y+4} className="chart-text">{top-i*step}</text><line x1="36" x2="710" y1={y} y2={y} stroke="#dfe7df" strokeDasharray={i===top/step?undefined:"2 2"}/></g>})}{selected.map((m,i)=>{const b=rows.find(x=>x.month===m),w=674/Math.max(selected.length,1),x=36+w*(i+.5),bw=Math.min(15,w*.30),a=b?Math.max(0,num(b.import))/top*136:0,c=b?Math.max(0,num(b.export))/top*136:0;const reading=b&&flowValues(b);return <g key={m} ref={el=>{if(el)barGroupRefs.current.set(m,el);else barGroupRefs.current.delete(m)}}>{b?<><rect className="energy-bar" style={{animationDelay:Math.min(i,11)*18+"ms"}} x={x-bw-2} y={156-a} width={bw} height={a} rx="3" fill="#377d60"></rect><rect className="energy-bar" style={{animationDelay:Math.min(i,11)*18+35+"ms"}} x={x+2} y={156-c} width={bw} height={c} rx="3" fill="#e3b650"></rect>
+ <rect className="flow-hit" x={x-w/2+1} y={20} width={w-2} height={136} rx="4" fill="transparent" tabIndex={0} role="button"
   aria-label={marked(b)+', import '+reading.imported+', export '+reading.exported+', net usage '+reading.balance}
-  onPointerEnter={e=>{if(e.pointerType==='mouse')reveal(e,b)}} onPointerLeave={e=>{if(e.pointerType==='mouse')setTip(null)}}
-  onFocus={e=>reveal(e,b)} onBlur={()=>setTip(null)} onClick={e=>reveal(e,b)}
-  onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();reveal(e,b)}}}/>
+  onPointerDown={e=>{pointerFocusRef.current=true;e.currentTarget.setAttribute('data-pointer-focus','true')}}
+  onPointerEnter={e=>{if(e.pointerType==='mouse')reveal(b)}}
+  onPointerLeave={e=>{if(e.pointerType==='mouse'){activeMonthRef.current=null;setTip(null)}}}
+  onFocus={e=>{if(pointerFocusRef.current){e.currentTarget.setAttribute('data-pointer-focus','true')}else{e.currentTarget.removeAttribute('data-pointer-focus')}reveal(b);pointerFocusRef.current=false}}
+  onBlur={e=>{e.currentTarget.removeAttribute('data-pointer-focus');activeMonthRef.current=null;setTip(null)}}
+  onClick={e=>{e.currentTarget.setAttribute('data-pointer-focus','true');reveal(b)}}
+  onKeyDown={e=>{if(e.key==='Tab'){pointerFocusRef.current=false}if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.removeAttribute('data-pointer-focus');reveal(b)}if(e.key==='Escape'){activeMonthRef.current=null;setTip(null)}}}/>
  </>:<text x={x} y="148" textAnchor="middle" className="chart-text">–<title>{label(m)}: No bill recorded</title></text>}<text x={x} y="173" textAnchor="middle" className="chart-text">{monthNames[Number(m.slice(5))-1].slice(0,3)}{b?.provisional?'*':''}</text></g>})}</svg>{!rows.length&&<div className="chart-empty"><EmptyState kind="chart" title="No readings recorded yet." description="Record a bill in Monthly bills to visualize energy flow." compact/></div>}</div>
- {hovered&&<div className="flow-tip" role="tooltip" style={{left:tip.left}}>
+ {hovered&&<div ref={tipRef} className="flow-tip" data-placement={tip.placement} role="tooltip" style={{left:tip.left,top:tip.top}}>
   <strong>{marked(hovered)}</strong>
-  <div>Import <b>{values.imported}</b></div>
-  <div>Export <b>{values.exported}</b></div>
-  <div>Net usage <b style={{color:values.net>0?'#ad3838':values.net<0?'#155b43':'inherit'}}>{values.balance}</b></div>
+  <div><span className="flow-tip-label"><i className="flow-dot flow-dot-import" aria-hidden="true"/>Import</span><b>{values.imported}</b></div>
+  <div><span className="flow-tip-label"><i className="flow-dot flow-dot-export" aria-hidden="true"/>Export</span><b>{values.exported}</b></div>
+  <div><span className="flow-tip-label">Net usage</span><b style={{color:values.net>0?'#ad3838':values.net<0?'#155b43':'inherit'}}>{values.balance}</b></div>
  </div>}</div>}
 
 function Dropdown({options,value,defaultValue,onChange,name,label,icon,className=''}) {
@@ -181,8 +235,21 @@ function TariffPreferences({customRates,busy,onSave,hasDefault,onDirtyChange}){
 }
 function App(){
  const [session,setSession]=useState(null),[initialized,setInitialized]=useState(!cloud),[recovery,setRecovery]=useState(()=>new URLSearchParams(location.search).get('auth')==='recovery'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery');
- const [idle,setIdle]=useState(false),[sessionWarning,setSessionWarning]=useState(false);
+ const [idle,setIdle]=useState(false),[sessionWarning,setSessionWarning]=useState(false),[sessionReplaced,setSessionReplaced]=useState(false);
  const watcherRef=useRef(null);
+ const handleSessionReplaced=useCallback(()=>{
+  setSessionReplaced(true);
+  setSessionWarning(false);
+  setIdle(false);
+  setRecovery(false);
+  setSession(null);
+ },[]);
+ const {verifyBeforeSave,triggerReplacedCheck}=useActiveSession({
+  cloud,
+  session,
+  recoveryActive:recovery,
+  onReplaced:handleSessionReplaced
+ });
  useEffect(()=>{
   if(!cloud)return;
   const stop=watchIdleSession(cloud.auth,(event,s,expired)=>{
@@ -197,7 +264,7 @@ function App(){
  },[]);
  const continueSession=useCallback(()=>{watcherRef.current?.continueSession?.();setSessionWarning(false)},[]);
  function finishRecovery(){setRecovery(false);history.replaceState(null,'',location.pathname+'?tab=dashboard')}
- return <ToastProvider>{!cloud?<Ledger session={null}/>:!initialized?<DashboardSkeleton status="Checking session…"/>:recovery&&session?<AuthScreen key={'recovery-'+session.user.id} recovery session={session} onComplete={finishRecovery}/>:!session?<AuthScreen key="signed-out" idle={idle}/>:<Ledger key={session.user.id} session={session} sessionWarning={sessionWarning} onContinueSession={continueSession}/>}</ToastProvider>;
+ return <ToastProvider>{!cloud?<Ledger session={null}/>:!initialized?<DashboardSkeleton status="Checking session…"/>:recovery&&session&&!sessionReplaced?<AuthScreen key={'recovery-'+session.user.id} recovery session={session} onComplete={finishRecovery}/>:!session||sessionReplaced?<AuthScreen key="signed-out" idle={idle}/>:<Ledger key={session.user.id} session={session} sessionWarning={sessionWarning} onContinueSession={continueSession} verifyBeforeSave={verifyBeforeSave} onAuthErrorCheck={triggerReplacedCheck}/>}{sessionReplaced&&<SessionReplacedDialog onAcknowledge={()=>setSessionReplaced(false)}/>}</ToastProvider>;
 }
 
 // Browser-only extraction. Used for both onboarding and bill import; never stores the PDF.
@@ -385,7 +452,6 @@ function MonthDashboard({bill,rows,settings,distributor,previous,onSelect,onBack
  const charges=[['Demand charges',bill.demand],['Subsidy',bill.subsidy],['Other charges / credits',bill.other]];
  const additional=[['Energy charges',bill.energyCharges],['Electricity duty',bill.electricityDuty],['FPPA adjustment',bill.fppa],['Miscellaneous charges',bill.miscCharges],['Previous dues',bill.arrears],['Total payable',bill.payable]].filter(([,v])=>present(v));
  const estimate=calc&&!bill.provisional&&[bill.demand,bill.subsidy,bill.other].every(present)?calc.estimate:null;
- const monthProjection=bill.month===currentMonth&&bill.provisional&&!rows.some(b=>b.month===bill.month&&!b.provisional)?projectedMonthEndConsumption(bill,previous(bill)):null;
  return <section className="month-dashboard" aria-label={marked(bill)+' dashboard'}>
   <div className="print-only-header" aria-hidden="true"><div><strong>Electricity Bill Tracker</strong><span>{marked(bill)} · Monthly Dashboard</span></div><div className="print-only-meta"><div>{distributor}</div><div>Printed: {longDateInIndia(localDate())}</div></div></div>
   <div className="month-navigation">
@@ -403,7 +469,6 @@ function MonthDashboard({bill,rows,settings,distributor,previous,onSelect,onBack
    <section className="panel month-flow-panel"><div className="panel-heading"><div><h2>Household consumption</h2><p className="muted">Import + solar generation − export</p></div><span className="icon-box green"><Icon name="bolt"/></span></div>
     <div className="month-primary-value">{kwh(consumption)}</div>
     <div className="month-energy-bars" aria-label="Energy readings comparison">{flow.map(([title,value,color])=><div className="month-bar-row" key={title}><div><span>{title}</span><b>{kwh(value)}</b></div><div className="month-bar-track" aria-hidden="true"><i style={{width:(value===null?0:value/max*100)+'%',background:color}}/></div></div>)}</div>
-    {monthProjection&&<div className="month-projection-card" role="status"><div><div className="month-projection-head"><span>Projected month-end consumption</span><span className="estimate-badge">Estimate</span></div><div className="month-projection-sub">Based on {monthProjection.elapsedDays} days of recorded readings.<br/>Estimated using readings as of {longDateInIndia(monthProjection.readingDate)}.</div></div><div className="month-projection-value"><AnimatedNumber value={monthProjection.projected} format={units}/> kWh</div></div>}
     {consumption===null&&<p className="muted month-note">Consumption requires valid import, export and generation readings from the same period.</p>}
    </section>
    <section className="panel month-surplus-panel"><div className="panel-heading"><div><h2>Surplus balance</h2><p className="muted">Monthly net-metering reconciliation</p></div><span className="icon-box purple"><Icon name="layers"/></span></div>
@@ -605,7 +670,7 @@ function BillingPreferencesForm({settings,distributor,busy,onSave,onDirtyChange}
  return <section className="panel"><h2>Billing preferences</h2><form onSubmit={submit}><div className="grid"><div className="dropdown-field"><span>Annual cycle starts</span><Dropdown name="start" label="Annual cycle starts" value={Number(form.start)} onChange={v=>setForm(f=>({...f,start:String(v)}))} options={monthNames.map((m,i)=>({value:i+1,label:m}))}/></div><DistributorPicker name="distributor" selection={form.selection} onChange={selection=>setForm(f=>({...f,selection}))} disabled={busy}/><label>Estimated energy rate (₹/kWh)<input name="energy" type="number" min="0" step=".01" required value={form.energy} onChange={e=>setForm(f=>({...f,energy:e.target.value}))} disabled={busy}/></label><label>Illustrative settlement rate (₹/kWh)<input name="payout" type="number" min="0" step=".01" required value={form.payout} onChange={e=>setForm(f=>({...f,payout:e.target.value}))} disabled={busy}/></label></div><button disabled={busy||!chosenDistributor} aria-busy={busy||undefined}>{busy?<><span className="btn-spinner" aria-hidden="true"/>Saving…</>:'Save preferences'}</button></form><p className="muted">Rates are estimates, not verified tariff slabs. Recorded actual bill amounts are never recalculated.</p></section>;
 }
 
-function Ledger({session,sessionWarning=false,onContinueSession}){
+function Ledger({session,sessionWarning=false,onContinueSession,verifyBeforeSave,onAuthErrorCheck}){
  const toast=useToast();
  const initialRoute=React.useMemo(()=>isAuthCallbackUrl(location.search,location.hash)?{page:'Dashboard',month:null,valid:true}:parseRoute(location.search),[]);
  const [data,setData]=useState(()=>cloud?empty():load()),[ready,setReady]=useState(!cloud),[needsSetup,setNeedsSetup]=useState(false),[page,setPage]=useState(initialRoute.page),[status,setStatus]=useState(''),[loadError,setLoadError]=useState(''),[busy,setBusy]=useState(false);
@@ -677,6 +742,7 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
  useEffect(()=>{if(status!=='Saved successfully')return;const timer=setTimeout(()=>setStatus(current=>current==='Saved successfully'?'':current),3000);return()=>clearTimeout(timer)},[status]);
  const uid=session?.user?.id;
  activeUidRef.current=uid||null;
+ React.useMemo(()=>{setCounterScope(uid||'local')},[uid]);
  React.useLayoutEffect(()=>{
   applyMotion(uid,ready?data.settings.animations!==false:cachedMotion(uid),ready);
   return ()=>{delete document.documentElement.dataset.motion};
@@ -708,6 +774,7 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
     if(!active||activeUidRef.current!==uid)return;
     const classified=classifyError(err);
     if(classified.kind==='network')connectivity.reportNetworkFailure();
+    if(classified.kind==='auth'||err?.code==='42501')onAuthErrorCheck?.();
     setLoadError(classified.message);
    });
   return()=>{active=false};
@@ -763,6 +830,15 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
    validate(next);
    if(cloud){
     if(!requestUid||!ready)throw Error('Sign in and load records first');
+    if(verifyBeforeSave){
+     const sessionOutcome=await verifyBeforeSave();
+     if(sessionOutcome==='replaced')return false;
+     if(sessionOutcome==='offline'){
+      setSaveError({message:"You're offline. Your changes haven't been saved yet.",retry:()=>save(next,toastMsg,options)});
+      toast.warning("You're offline. Your changes haven't been saved yet.");
+      return false;
+     }
+    }
     let basePayload=options.basePayload??serverPayloadRef.current;
     let expectedUpdatedAt=options.expectedUpdatedAt!==undefined?options.expectedUpdatedAt:serverUpdatedAtRef.current;
 
@@ -848,6 +924,7 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
    if(cloud&&activeUidRef.current!==requestUid)return false;
    const classified=classifyError(e);
    if(classified.kind==='network')connectivity.reportNetworkFailure();
+   if(classified.kind==='auth'||e?.code==='42501')onAuthErrorCheck?.();
    setStatus(classified.message);
    // Never retry auth or validation errors blindly!
    if(classified.retryable)setSaveError({message:classified.message,retry:()=>save(next,toastMsg,options)});
@@ -1038,8 +1115,6 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
  const consumption=consumptionSummary(rows);
  const savings=solarSavingsSummary(rows,activeTariff);
  const mom=momComparison(rows,all);
- const currentProvisional=rows.find(b=>b.month===currentMonth&&b.provisional)||partial.at(-1)||null;
- const projection=currentProvisional&&!rows.some(b=>b.month===currentProvisional.month&&!b.provisional)?projectedMonthEndConsumption(currentProvisional,previous(currentProvisional)):null;
  const cards=[{title:'Total import',value:totals.imp,desc:'From the grid',icon:'import',tone:'green',color:'#377d60',series:rows.map(b=>num(b.import))},{title:'Total export',value:totals.exp,desc:'Sent to the grid',icon:'export',tone:'gold',color:'#d69b39',series:rows.map(b=>num(b.export))},{title:'Net usage',value:round(totals.imp-totals.exp),desc:'Import minus export',icon:'compare',tone:'blue',color:'#5b87ad',series:rows.map(b=>calculate(b).net)},{title:'Surplus balance',value:surplus,desc:'Carried forward',icon:'layers',tone:'purple',color:'#9b82b7',series:rows.map(b=>b.closing===''||b.closing==null?calculate(b).closing:num(b.closing))}];
  const cycleLabel=label(months[0]).replace(monthNames[data.settings.start-1],monthNames[data.settings.start-1].slice(0,3))+' – '+label(months[11]).replace(monthNames[Number(months[11].slice(5))-1],monthNames[Number(months[11].slice(5))-1].slice(0,3));
  const addBill=(opener,event,monthOverride=null)=>{if(busy)return;const targetMonth=monthOverride||currentMonth;const fresh=draftFor(targetMonth);rememberEditor(opener||event?.currentTarget||document.activeElement,event);setBillEntryOpen(true);setBillEntryEditing(false);setStatus('');setPdfReview(null);setDupInfo(null);setDraft(fresh);setDraftBaseline(fresh);setPage('Monthly bills')};
@@ -1060,10 +1135,10 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
    <div className="page-motion" key={page}>{page==='Dashboard'&&<><section className="hero"><HeroArt/><div className="hero-copy"><div className="eyebrow"><Icon name="sun" size={18}/> SOLAR NET METERING</div><h1>Energy overview</h1><p>Your {distributor} solar connection at a glance.</p><div className="hero-tags"><span><Icon name="bolt" size={15}/> {units(data.settings.solarCapacity??defaultInstallation.solarCapacity)} kW connection</span><span><Icon name="pin" size={15}/> {data.settings.location??defaultInstallation.location}</span></div></div></section>
    {!rows.length?<section className="panel"><EmptyState kind="dashboard" title="No electricity bills recorded yet." description="Open Monthly bills to add your first bill or import a PDF for this annual cycle." actionLabel="Go to Monthly bills" actionVariant="primary" onAction={()=>navigateTo('Monthly bills')}/></section>:<>
    <div className="section-heading"><h2>Energy snapshot</h2><span>{rows.length} of 12 months recorded{hasPartial?'*':''}</span></div>
-   <div className="cards" key={year+":"+data.settings.start}>{cards.map(c=><DashboardMetric key={c.title}><div className="metric-label"><span className={'icon-box '+c.tone}><Icon name={c.icon}/></span>{c.title}</div><div className="metric-value"><AnimatedNumber value={c.value} format={units}/> <small>kWh{hasPartial?'*':''}</small></div><div className="metric-bottom"><span>{c.desc}</span><Spark key={cycleLabel+':'+c.title} values={c.series} color={c.color}/></div></DashboardMetric>)}</div>
+   <div className="cards" key={year+":"+data.settings.start}>{cards.map(c=><DashboardMetric key={c.title}><div className="metric-label"><span className={'icon-box '+c.tone}><Icon name={c.icon}/></span>{c.title}</div><div className="metric-value"><AnimatedNumber metricKey={'dashboard:'+c.title} value={c.value} format={units}/> <small>kWh{hasPartial?'*':''}</small></div><div className="metric-bottom"><span>{c.desc}</span><Spark key={cycleLabel+':'+c.title} values={c.series} color={c.color}/></div></DashboardMetric>)}</div>
    {mom.available&&<section className="panel mom-strip" aria-label="Previous month comparison"><div className="mom-head"><h2>Month-over-month</h2><span>{mom.currentLabel} vs {mom.previousLabel} (final bills)</span></div><div className="mom-grid">{mom.metrics.map(m=><div className="mom-chip" key={m.key} title={`${m.label}: ${mom.currentLabel} (${formatMomVal(m,m.current)}) vs ${mom.previousLabel} (${formatMomVal(m,m.previous)})`}><span className="mom-chip-label">{m.label}</span><span className="mom-chip-val">{formatMomVal(m,m.current)}</span><span className={'mom-chip-delta '+m.tone}>{formatMomPct(m)}</span></div>)}</div></section>}
-   <div className={"solar-summary-grid"+(showSavings?" has-savings":"")}><section className="panel consumption-panel"><div className="panel-heading"><div><h2>Household electricity consumption</h2><p className="muted">Calculated from grid import + solar generation − grid export</p></div><span className="icon-box green"><Icon name="bolt"/></span></div><div className="consumption-summary"><div className="consumption-total"><span>Total consumption{consumption.count<12?' (recorded months)':''}</span><strong>{consumption.total===null?'—':<AnimatedNumber value={consumption.total} format={units}/>} <small>kWh{hasPartial?'*':''}</small></strong><p className="muted">{consumption.count} of {rows.length} saved bills included</p></div><div className="consumption-coverage"><span>Annual cycle coverage · {consumption.count}/12 months</span><CoverageProgress key={cycleLabel} count={consumption.count}/><p className="muted">{consumption.count===0?'Add solar generation to a monthly bill to calculate household consumption.':consumption.count<12?'Partial total · missing months excluded.':'All 12 months are included.'}</p></div></div>{projection&&<div className="projection-pill" role="status"><div><div className="projection-pill-label">Projected month-end consumption</div><div className="projection-pill-sub">Estimate based on {projection.elapsedDays} days of recorded readings (as of {projection.readingDate}).</div></div><div className="projection-pill-value">{units(projection.projected)} kWh</div></div>}<ConsumptionBreakdown months={months} rows={rows} consumption={consumption} cycleLabel={cycleLabel} onView={viewMonth}/></section>{showSavings&&<section className="panel solar-savings-panel"><div className="panel-heading"><div><h2>Estimated solar savings</h2><p className="muted">Energy charges avoided · {cycleLabel}{customRates?' · Custom tariff':''}</p></div><span className="icon-box green" aria-hidden="true">₹</span></div><div className="savings-overview"><div><span className="muted">Total energy savings</span><div className="latest-amount">{savings.total===null?'—':<><AnimatedNumber value={savings.total} format={money}/>{hasPartial?'*':''}</>}</div><p className="muted">{savings.count} of {rows.length} bills · {savings.count}/12 months covered</p></div><div><span className="muted">{last?marked(last)+' savings':'Latest month'}</span><div className="savings-month-value">{last&&savings.months.at(-1)?.result?money(savings.months.at(-1).result.savings):'—'}</div><p className="muted">{savings.estimated?savings.estimated+' month(s) use estimated charges.':'Reported charges where available.'}</p></div></div><SavingsBreakdown months={months} savings={savings} cycleLabel={cycleLabel} rows={rows}/></section>}</div>
-   <div className="dashboard-grid"><section className="panel energy-panel"><div className="panel-heading"><div><h2>Energy flow</h2><p className="muted">Monthly grid imports and solar exports</p></div><Dropdown className="chart-dropdown" label="Chart range" value={range} onChange={setRange} options={['Full cycle','Recorded months'].map(v=>({value:v,label:v}))}/></div><EnergyChart key={year+":"+data.settings.start+":"+range} months={months} rows={rows} range={range}/><div className="legend"><span><i/> Import</span><span><i/> Export</span><span className="no-bill-key">– No bill</span></div></section><section className="panel latest-panel"><div className="panel-heading"><div><h2>Latest bill</h2><p className="muted">{latestOfficial?marked(latestOfficial):'No final bill recorded'}</p></div><span className="icon-box green"><Icon name="file"/></span></div><div className="latest-amount">{latestOfficial&&latestOfficial.amount!==''&&latestOfficial.amount!=null?<AnimatedNumber value={Number(latestOfficial.amount)} format={money}/>:'—'}</div><p className="muted">Recorded bill amount</p><dl><div><dt>Demand charges</dt><dd>{latestOfficial?money(num(latestOfficial.demand)):'—'}</dd></div><div><dt>Subsidy</dt><dd>{latestOfficial?money(num(latestOfficial.subsidy)):'—'}</dd></div><div><dt>Estimated bill</dt><dd>{latestOfficial?money(calculate(latestOfficial,data.settings).estimate):'—'}</dd></div></dl><button className="bill-detail-button full" aria-haspopup={latestOfficial?'dialog':undefined} onClick={e=>{if(latestOfficial){billSummaryOrigin.current=captureDialogOrigin(e.currentTarget,e);setBillSummary(latestOfficial)}else navigateTo('Monthly bills')}}><Icon name="file" size={16}/>{latestOfficial?'View bill details':'Go to Monthly bills'}</button></section></div>
+   <div className={"solar-summary-grid"+(showSavings?" has-savings":"")}><section className="panel consumption-panel"><div className="panel-heading"><div><h2>Household electricity consumption</h2><p className="muted">Calculated from grid import + solar generation − grid export</p></div><span className="icon-box green"><Icon name="bolt"/></span></div><div className="consumption-summary"><div className="consumption-total"><span>Total consumption{consumption.count<12?' (recorded months)':''}</span><strong>{consumption.total===null?'—':<AnimatedNumber metricKey="dashboard:consumption" value={consumption.total} format={units}/>} <small>kWh{hasPartial?'*':''}</small></strong><p className="muted">{consumption.count} of {rows.length} saved bills included</p></div><div className="consumption-coverage"><span>Annual cycle coverage · {consumption.count}/12 months</span><CoverageProgress key={cycleLabel} count={consumption.count}/><p className="muted">{consumption.count===0?'Add solar generation to a monthly bill to calculate household consumption.':consumption.count<12?'Partial total · missing months excluded.':'All 12 months are included.'}</p></div></div><ConsumptionBreakdown months={months} rows={rows} consumption={consumption} cycleLabel={cycleLabel} onView={viewMonth}/></section>{showSavings&&<section className="panel solar-savings-panel"><div className="panel-heading"><div><h2>Estimated solar savings</h2><p className="muted">Energy charges avoided · {cycleLabel}{customRates?' · Custom tariff':''}</p></div><span className="icon-box green" aria-hidden="true">₹</span></div><div className="savings-overview"><div><span className="muted">Total energy savings</span><div className="latest-amount">{savings.total===null?'—':<><AnimatedNumber metricKey="dashboard:savings" value={savings.total} format={money}/>{hasPartial?'*':''}</>}</div><p className="muted">{savings.count} of {rows.length} bills · {savings.count}/12 months covered</p></div><div><span className="muted">{last?marked(last)+' savings':'Latest month'}</span><div className="savings-month-value">{last&&savings.months.at(-1)?.result?money(savings.months.at(-1).result.savings):'—'}</div><p className="muted">{savings.estimated?savings.estimated+' month(s) use estimated charges.':'Reported charges where available.'}</p></div></div><SavingsBreakdown months={months} savings={savings} cycleLabel={cycleLabel} rows={rows}/></section>}</div>
+   <div className="dashboard-grid"><section className="panel energy-panel"><div className="panel-heading"><div><h2>Energy flow</h2><p className="muted">Monthly grid imports and solar exports</p></div><Dropdown className="chart-dropdown" label="Chart range" value={range} onChange={setRange} options={['Full cycle','Recorded months'].map(v=>({value:v,label:v}))}/></div><EnergyChart key={year+":"+data.settings.start+":"+range} months={months} rows={rows} range={range}/><div className="legend"><span><i/> Import</span><span><i/> Export</span><span className="no-bill-key">– No bill</span></div></section><section className="panel latest-panel"><div className="panel-heading"><div><h2>Latest bill</h2><p className="muted">{latestOfficial?marked(latestOfficial):'No final bill recorded'}</p></div><span className="icon-box green"><Icon name="file"/></span></div><div className="latest-amount">{latestOfficial&&latestOfficial.amount!==''&&latestOfficial.amount!=null?<AnimatedNumber metricKey="dashboard:latest-bill" value={Number(latestOfficial.amount)} format={money}/>:'—'}</div><p className="muted">Recorded bill amount</p><dl><div><dt>Demand charges</dt><dd>{latestOfficial?money(num(latestOfficial.demand)):'—'}</dd></div><div><dt>Subsidy</dt><dd>{latestOfficial?money(num(latestOfficial.subsidy)):'—'}</dd></div><div><dt>Estimated bill</dt><dd>{latestOfficial?money(calculate(latestOfficial,data.settings).estimate):'—'}</dd></div></dl><button className="bill-detail-button full" aria-haspopup={latestOfficial?'dialog':undefined} onClick={e=>{if(latestOfficial){billSummaryOrigin.current=captureDialogOrigin(e.currentTarget,e);setBillSummary(latestOfficial)}else navigateTo('Monthly bills')}}><Icon name="file" size={16}/>{latestOfficial?'View bill details':'Go to Monthly bills'}</button></section></div>
    <section className="panel recent-bills"><div className="panel-heading"><div><h2>Recent bills</h2><p className="muted">Your latest monthly billing records</p></div><button className="outline" onClick={()=>navigateTo('Monthly bills')}>View all bills</button></div><div className="scroll"><table><thead><tr>{['Billing month','Import (kWh)','Export (kWh)','Net (kWh)','Consumption (kWh)','Bill amount','Bill check',''].map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{[...rows].reverse().slice(0,3).map(b=>{const issues=warnings(b,previous(b));const hasCharges=b.amount!==''&&b.amount!=null;const difference=hasCharges?Math.abs(num(b.amount)-calculate(b,data.settings).estimate):null;const match=difference!==null&&difference<=.02&&!issues.length;return <tr key={b.month}><td><span className="recent-month"><Icon name="calendar" size={15}/>{monthNames[Number(b.month.slice(5))-1].slice(0,3)} {b.month.slice(0,4)}{b.provisional?'*':''}</span></td><td>{units(b.import)}</td><td>{units(b.export)}</td><td>{units(calculate(b).net)}</td><td>{householdConsumption(b)===null?'—':units(householdConsumption(b))}</td><td className="recent-amount">{hasCharges?money(b.amount):'—'}</td><td><span className={'check-badge '+(match?'matched':difference===null&&!issues.length?'pending':'check-needed')} title={issues.join('; ')|| (difference===null?'No bill amount recorded':'Estimated vs recorded bill difference: '+money(difference))}>{b.provisional?'Provisional':match?'✓ Matched':difference===null&&!issues.length?'Not checked':'Review'}</span></td><td><button className="icon-action" aria-label={'View '+marked(b)+' bill'} aria-haspopup="dialog" onClick={e=>{billSummaryOrigin.current=captureDialogOrigin(e.currentTarget,e);setBillSummary(b)}}><Icon name="file" size={16}/></button></td></tr>})}</tbody></table></div></section>
    {hasPartial&&partial.map(b=><p key={b.month} className="muted monthly-provisional-note">{partialNote(b)}</p>)}</>}</>}
    {page!=='Dashboard'&&page!=='Month dashboard'&&<div className="page-intro"><h1>{nav.find(x=>x[0]===page)?.[1]}</h1></div>}
