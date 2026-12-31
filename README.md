@@ -19,4 +19,8 @@ Monthly billable energy estimate = max(0, import - export - opening surplus). Ex
 The original ChatGPT Sites source code and database are not included. Existing data must be migrated separately using a compatible JSON backup or manual entries.
 
 ## Official updates
-The read-only announcements shown to every user are maintained in `src/officialUpdates.js`. To publish a website change, add an entry with a unique ID, ISO date, title, category and notes (optionally a source URL), then commit to the production branch. The Vercel deployment publishes the new feed. Existing personal update records in ledger backups are retained for compatibility but are not displayed as official announcements.
+The read-only announcements shown to every user are maintained in `src/officialUpdates.js`. To publish a website change, add an entry with a unique ID, version, ISO date, title, category and notes (optionally a source URL), update `package.json`, run `npm run changelog`, then commit to the production branch. The Vercel deployment publishes the new feed. Existing personal update records in ledger backups are retained for compatibility but are not displayed as official announcements.
+
+## Release History
+
+See the [complete changelog](CHANGELOG.md) for the history of features, improvements and maintenance releases.

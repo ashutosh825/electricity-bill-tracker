@@ -987,3 +987,104 @@ html[data-motion="off"] .empty-art { animation: none !important; }
  min-height: 28px;
 }
 
+/* ==========================================================================
+   Version Badges, Complete Release History & Clickable Footer Version (v1.8.3)
+   ========================================================================== */
+.official-panel-heading {
+ gap: 12px;
+ flex-wrap: wrap;
+}
+.official-heading-actions {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ flex-wrap: wrap;
+}
+.official-history-toggle {
+ display: inline-flex;
+ align-items: center;
+ gap: 6px;
+ padding: 6px 11px;
+ font-size: 13px;
+ font-weight: 600;
+ white-space: nowrap;
+}
+.official-history-toggle:hover:not(:disabled) {
+ text-decoration: none;
+}
+.official-version {
+ display: inline-flex;
+ align-items: center;
+ border-radius: 6px;
+ padding: 4px 8px;
+ font-size: 12px;
+ font-weight: 600;
+ line-height: 1;
+ white-space: nowrap;
+ flex-shrink: 0;
+ background: #edf5ee;
+ color: #1d5c3f;
+ border: 1px solid #d5e6d7;
+ font-variant-numeric: tabular-nums;
+}
+.official-version.is-feature {
+ background: #dceee0;
+ color: #134a34;
+ border-color: #b7d6bc;
+ font-weight: 700;
+}
+.official-view-transition {
+ animation: officialHistoryIn 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes officialHistoryIn {
+ from { opacity: 0; transform: translateY(6px); }
+ to { opacity: 1; transform: translateY(0); }
+}
+html[data-motion="off"] .official-view-transition {
+ animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+ .official-view-transition { animation: none; }
+}
+
+.footer-version-link {
+ display: inline;
+ padding: 1px 5px;
+ margin: 0 -1px;
+ border: 0;
+ border-radius: 5px;
+ background: transparent;
+ color: inherit;
+ font: inherit;
+ font-weight: 600;
+ font-variant-numeric: tabular-nums;
+ line-height: inherit;
+ white-space: nowrap;
+ text-decoration: none;
+ cursor: pointer;
+ transition: background-color 140ms ease, color 140ms ease;
+}
+.footer-version-link:hover {
+ background: #e8f2e9;
+ color: #155b43;
+ text-decoration: none;
+}
+.footer-version-link:focus-visible {
+ outline: 2px solid var(--green);
+ outline-offset: 2px;
+ background: #e8f2e9;
+ color: #155b43;
+}
+@media (max-width: 600px) {
+ .official-heading-actions {
+  width: 100%;
+  justify-content: flex-start;
+ }
+ .official-history-toggle {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 36px;
+ }
+}
+
+

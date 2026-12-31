@@ -9,6 +9,7 @@ test('parseRoute handles valid tabs and bookmarked monthly dashboards', () => {
  assert.deepEqual(parseRoute('?tab=alerts'), { page: 'Alerts', month: null, hasTab: true, valid: true });
  assert.deepEqual(parseRoute('?tab=preferences'), { page: 'Settings', month: null, hasTab: true, valid: true });
  assert.deepEqual(parseRoute('?tab=updates'), { page: 'Utility updates', month: null, hasTab: true, valid: true });
+ assert.deepEqual(parseRoute('?tab=updates&history=all'), { page: 'Utility updates', month: null, history: 'all', hasTab: true, valid: true });
  assert.deepEqual(parseRoute('?tab=bills&month=2026-11'), { page: 'Month dashboard', month: '2026-11', hasTab: true, valid: true });
 });
 
@@ -17,6 +18,7 @@ test('parseRoute falls back safely on invalid routes or malformed months', () =>
  assert.equal(parseRoute('?tab=unknown').valid, false);
  assert.equal(parseRoute('?tab=bills&month=2026-13').page, 'Monthly bills');
  assert.equal(parseRoute('?tab=bills&month=invalid').month, null);
+ assert.equal(parseRoute('?tab=updates&history=nope').history, undefined);
  assert.equal(parseRoute('').page, 'Dashboard');
 });
 
@@ -24,6 +26,8 @@ test('buildRouteSearch strips sensitive parameters and builds clean bookmark URL
  assert.equal(buildRouteSearch('Month dashboard', '2026-11', '?token=secret&amount=999'), '?tab=bills&month=2026-11');
  assert.equal(buildRouteSearch('Alerts', null, '?user_id=abc'), '?tab=alerts');
  assert.equal(buildRouteSearch('Settings', null, '?auth=recovery'), '?tab=preferences&auth=recovery');
+ assert.equal(buildRouteSearch('Utility updates', null, '', { history: 'all' }), '?tab=updates&history=all');
+ assert.equal(buildRouteSearch('Utility updates', null, '?tab=updates&history=all', { history: null }), '?tab=updates');
 });
 
 test('isAuthCallbackUrl detects Supabase recovery, OAuth, and verification URLs', () => {

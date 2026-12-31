@@ -30,6 +30,7 @@ import ConflictDialog from './ConflictDialog.jsx';
 import ChunkErrorBoundary from './ErrorBoundary.jsx';
 import {useConnectivity} from './useConnectivity.js';
 import {buildRouteSearch,cycleYearForMonth,isAuthCallbackUrl,parseRoute} from './urlNav.js';
+import {APP_VERSION,formatAppVersion} from './version.js';
 import {missingBillMonths,momComparison,projectedMonthEndConsumption} from './analytics.js';
 import {detectDuplicateBill,mergePreservingOptional} from './duplicateCheck.js';
 import {buildAnnualExportData} from './exportReport.js';
@@ -656,6 +657,7 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
  const [draftBaseline,setDraftBaseline]=useState(()=>draftFor(currentMonth));
  const [draft,setDraft]=useState(()=>draftFor(currentMonth));
  const [selectedMonth,setSelectedMonth]=useState(initialRoute.month);
+ const [historyAll,setHistoryAll]=useState(initialRoute.history==='all');
  const [pdfReview,setPdfReview]=useState(null);const [provisionalMonth,setProvisionalMonth]=useState(null);const [accountOpen,setAccountOpen]=useState(false);const [billSummary,setBillSummary]=useState(null);const [selectedAlert,setSelectedAlert]=useState(null);
  const [range,setRange]=useState('Full cycle');const pdfInput=React.useRef(null);
  const [cycleOffset,setCycleOffset]=useState(0);
@@ -715,7 +717,7 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
  useEffect(()=>{
   if(!ready||needsSetup)return;
   if(isAuthCallbackUrl(location.search,location.hash))return;
-  const targetSearch=buildRouteSearch(page,selectedMonth,location.search);
+  const targetSearch=buildRouteSearch(page,selectedMonth,location.search,{history:historyAll?'all':null});
   if(location.search===targetSearch){routeSyncedRef.current=true;return}
   if(isFromPopstateRef.current){isFromPopstateRef.current=false;routeSyncedRef.current=true;return}
   if(!routeSyncedRef.current){
@@ -724,7 +726,7 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
   }else{
    history.pushState(null,'',location.pathname+targetSearch);
   }
- },[page,selectedMonth,ready,needsSetup]);
+ },[page,selectedMonth,historyAll,ready,needsSetup]);
 
  // Respond naturally to browser Back and Forward navigation.
  useEffect(()=>{
@@ -733,6 +735,7 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
    const r=parseRoute(location.search);
    isFromPopstateRef.current=true;
    setPage(r.page);
+   setHistoryAll(r.page==='Utility updates'&&r.history==='all');
    if(r.month){
     setSelectedMonth(r.month);
     const ty=cycleYearForMonth(r.month,data.settings.start);
@@ -917,11 +920,13 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
  const partial=rows.filter(b=>b.provisional), hasPartial=partial.length>0;const latestOfficial=rows.filter(b=>!b.provisional).at(-1);const last=rows.at(-1), surplus=last?(last.closing===''||last.closing==null?calculate(last).closing:num(last.closing)):0;
  function previous(b){const d=new Date(b.month+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);return all.find(x=>x.month===d.toISOString().slice(0,7))}
 
- function navigateTo(target){
-  if(target===page)return;
-  if(anyPageFormDirty){setPendingNav(target);return}
+ function navigateTo(target,options={}){
+  const nextHistory=target==='Utility updates'&&!!options.historyAll;
+  if(target===page&&nextHistory===historyAll)return;
+  if(anyPageFormDirty){setPendingNav({page:target,historyAll:nextHistory});return}
   if(target==='Monthly bills'&&page!=='Monthly bills')setBillEntryOpen(false);
   if(target!=='Month dashboard')setSelectedMonth(null);
+  setHistoryAll(nextHistory);
   setPage(target);setMobileNavOpen(false);
   if(mobileNavOpen)mobileMenuButton.current?.focus({preventScroll:true});
   window.scrollTo(0,0);
@@ -1079,7 +1084,7 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
    <MonthlyRecords key={cycleLabel} rows={rows} months={months} settings={data.settings} distributor={distributor} cycleLabel={cycleLabel} previous={previous} onEdit={edit} onAdd={e=>addBill(e?.currentTarget,e)} onView={viewMonth} busy={busy} highlightedMonth={highlightedMonth} onClearHighlight={()=>setHighlightedMonth(null)} onDelete={b=>save({...data,bills:all.filter(x=>x.month!==b.month)},'Bill deleted successfully.')}/>{all.filter(b=>b.provisional).map(b=><p key={b.month} className="muted monthly-provisional-note">{partialNote(b)}</p>)}</>}
    {page==='Comparison'&&rows.some(b=>b.provisional)&&<p className="muted">Provisional readings are excluded from final bill comparisons until the PDF is saved.</p>}
    {page==='Comparison'&&<Suspense fallback={<div className="lazy-fallback" role="status">Loading bill comparison…</div>}><BillComparison key={year+':'+data.settings.start} bills={rows.filter(b=>!b.provisional)} cycle={months} Dropdown={Dropdown} Icon={Icon} onEdit={edit} onAdd={e=>addBill(e?.currentTarget,e)}/></Suspense>}
-   {page==='Utility updates'&&<Suspense fallback={<div className="lazy-fallback" role="status">Loading official updates…</div>}><OfficialUpdatesFeed Icon={Icon}/></Suspense>}
+   {page==='Utility updates'&&<Suspense fallback={<div className="lazy-fallback" role="status">Loading official updates…</div>}><OfficialUpdatesFeed Icon={Icon} showAll={historyAll} onShowAllChange={setHistoryAll}/></Suspense>}
    {page==='Settings'&&<><section className="panel"><h2>Settlement scenario</h2><div className="latest-amount">{money(surplus*num(data.settings.payout))}{hasPartial?'*':''}</div><p className="muted">Illustrative value of latest recorded surplus for {cycleLabel} at your configured payout rate; not a guaranteed payment.</p></section>
    <BillingPreferencesForm settings={data.settings} distributor={distributor} busy={busy} onDirtyChange={setDirtyPrefs} onSave={values=>save({...data,settings:{...data.settings,...values}},'Preferences saved.')}/>
    <TariffPreferences key={JSON.stringify(customRates)} customRates={customRates} busy={busy} hasDefault={isPuvvnl(distributor)} onDirtyChange={setDirtyTariff} onSave={tariffOverride=>save({...data,settings:{...data.settings,tariffOverride}},'Preferences saved.')}/>
@@ -1092,8 +1097,8 @@ function Ledger({session,sessionWarning=false,onContinueSession}){
    {provisionalMonth&&<ProvisionalDialog key={provisionalMonth} month={provisionalMonth} prior={previous({month:provisionalMonth})?.provisional?null:previous({month:provisionalMonth})} existing={all.find(b=>b.month===provisionalMonth&&b.provisional)} busy={busy} origin={provisionalOrigin.current} onClose={()=>{setProvisionalMonth(null);if(billEntryOrigin.current)restoreEditor()}} onSave={async b=>{if(all.some(x=>x.month===b.month&&!x.provisional)){setStatus('A final bill already exists.');return false}const ok=await save({...data,bills:[...all.filter(x=>x.month!==b.month),b]},'Provisional readings saved.');if(ok)setYear(Number(b.month.slice(0,4))-(Number(b.month.slice(5))<data.settings.start?1:0));return ok}}/>}
    {confirmReplace&&<ConfirmDialog title="Replace existing bill?" message={'A record for '+marked(confirmReplace.existing)+' already exists. Confirm replacing it with the submitted values?'} confirmLabel="Replace bill" cancelLabel="Keep editing" confirmTone="danger" onCancel={()=>setConfirmReplace(null)} onConfirm={()=>{const b=confirmReplace.bill;setConfirmReplace(null);finalizeSaveBill(b,true)}}/>}
    {saveConflict&&<ConflictDialog conflict={saveConflict} busy={busy} onLoadLatest={loadLatestFromConflict} onApplyMerged={applyMergedConflict} onKeepEditing={()=>setSaveConflict(null)}/>}
-   {pendingNav&&<ConfirmDialog title="Discard changes?" message="You have unsaved changes. Leaving now will discard them." confirmLabel="Discard changes" cancelLabel="Keep editing" confirmTone="danger" onCancel={()=>setPendingNav(null)} onConfirm={()=>{const target=pendingNav;setPendingNav(null);setDirtyPrefs(false);setDirtyTariff(false);if(target!=='Month dashboard')setSelectedMonth(null);setPage(target);setMobileNavOpen(false);window.scrollTo(0,0)}}/>}
-   <footer>Electricity Bill Tracker · Estimates only. Verify settlement and tariff terms against official utility bills.</footer>
+   {pendingNav&&<ConfirmDialog title="Discard changes?" message="You have unsaved changes. Leaving now will discard them." confirmLabel="Discard changes" cancelLabel="Keep editing" confirmTone="danger" onCancel={()=>setPendingNav(null)} onConfirm={()=>{const target=typeof pendingNav==='string'?{page:pendingNav,historyAll:false}:pendingNav;setPendingNav(null);setDirtyPrefs(false);setDirtyTariff(false);if(target.page!=='Month dashboard')setSelectedMonth(null);setHistoryAll(target.page==='Utility updates'&&!!target.historyAll);setPage(target.page);setMobileNavOpen(false);window.scrollTo(0,0)}}/>}
+   <footer>Electricity Bill Tracker{APP_VERSION&&<> <button type="button" className="footer-version-link" aria-label={`View release history for version ${formatAppVersion(APP_VERSION)}`} title="View complete release history" onClick={()=>navigateTo('Utility updates',{historyAll:true})}>{formatAppVersion(APP_VERSION)}</button></>} · Estimates only. Verify settlement and tariff terms against official utility bills.</footer>
   </main>
  </div>
  {cloud&&session&&accountOpen&&<Suspense fallback={null}><AccountDialog session={session} cloud={cloud} authMessage={authMessage} settings={data.settings} origin={accountOrigin.current} onDirtyChange={setDirtyAccount} onSavePreferences={values=>save({...data,settings:{...data.settings,...values}},'')} onClose={()=>setAccountOpen(false)}/></Suspense>}

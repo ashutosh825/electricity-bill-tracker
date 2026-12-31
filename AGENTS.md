@@ -804,7 +804,89 @@ No new feature should break an existing feature unnecessarily.
 
 If these priorities conflict, explain the conflict to the project owner and obtain clarification before proceeding.
 
-## 26. Final Mandatory Instruction
+## 26. Permanent Versioning and Release History Policy
+
+All AI agents and developers working on Electricity Bill Tracker must maintain a consistent versioning and release history system.
+
+### Version format
+
+Use `MAJOR.MINOR.PATCH`.
+
+- Increment `PATCH` for fixes, small refinements, UI adjustments, performance optimisations, reliability improvements and routine maintenance.
+- Increment `MINOR` for substantial new functionality or significant application upgrades.
+- Reset `PATCH` to zero when incrementing `MINOR`.
+- Increment `MAJOR` only with explicit project-owner approval.
+- Never automatically roll over a component simply because it reaches nine.
+
+Examples:
+
+- `1.8.3` → `1.8.4`
+- `1.8.9` → `1.8.10`
+- `1.8.10` → `1.9.0`
+- `1.9.5` → `1.10.0`
+
+### Mandatory release workflow
+
+Before preparing any production release:
+
+1. Inspect the latest `main` branch.
+2. Read the current application version (`package.json` and `src/officialUpdates.js`).
+3. Read the complete existing release history.
+4. Determine whether the approved changes qualify as a patch or minor upgrade.
+5. Assign the next valid unique version (stored without a leading `v`, displayed with `v`).
+6. Create one consolidated release announcement.
+7. Update the central release registry (`src/officialUpdates.js`).
+8. Synchronise `package.json`.
+9. Regenerate `CHANGELOG.md` using `npm run changelog`.
+10. Verify the website footer version (injected from `package.json` via `vite.config.js` and `src/version.js`).
+11. Verify the Official Updates and complete release history interface (`?tab=updates&history=all`).
+12. Run `npm run changelog:check` and version consistency tests.
+13. Run `npm test`.
+14. Run `npm run build`.
+15. Include all version-related changes in the same approved release commit.
+16. Report the previous and new application versions to the project owner.
+
+### Historical integrity
+
+- Never delete historical release entries during routine maintenance.
+- Never reuse an existing version.
+- Never change a historical version silently.
+- Never reorder historical releases incorrectly.
+- Preserve original release dates.
+- Preserve stable release IDs.
+- Keep complete version history in GitHub (`CHANGELOG.md` and `src/officialUpdates.js`).
+- Keep the normal Official Updates view limited to the latest ten entries (`3 → 6 → 10 → Show less`).
+- Make all historical releases available through **View release history**.
+- Never hardcode version strings directly inside React components.
+- Never compare versions using simple alphabetical sorting; always compare all three numeric components.
+
+### Release batching
+
+- One coordinated deployment batch normally receives one version.
+- Multiple related changes within the same deployment must not receive independent versions.
+- Do not increment versions for every development commit.
+- Do not increment versions for failed deployment attempts.
+- Do not publish unfinished features as completed releases.
+- Avoid version conflicts with other AI agents.
+- Fetch the latest `main` branch before finalising version assignments.
+
+### Reporting
+
+Every future completed deployment report must include:
+
+- Previous version.
+- New version.
+- Release classification.
+- Reason for the version increment.
+- Changelog update status.
+- Official Updates status.
+- GitHub commit SHA.
+- Build and testing results.
+- Deployment verification status.
+
+These instructions must remain available to all future AI agents through the repository's `AGENTS.md`.
+
+## 27. Final Mandatory Instruction
 
 Treat Electricity Bill Tracker as a continuously maintained production application, not a temporary prototype.
 

@@ -32,25 +32,33 @@ export function parseRoute(search = '') {
  const params = new URLSearchParams(search || '');
  const rawTab = (params.get('tab') || '').trim().toLowerCase();
  const rawMonth = (params.get('month') || '').trim();
+ const rawHistory = (params.get('history') || '').trim().toLowerCase();
  if (!rawTab || !Object.prototype.hasOwnProperty.call(TAB_TO_PAGE, rawTab)) {
   return { page: 'Dashboard', month: null, hasTab: !!rawTab, valid: !rawTab };
  }
  if (rawTab === 'bills' && isValidMonth(rawMonth)) {
   return { page: 'Month dashboard', month: rawMonth, hasTab: true, valid: true };
  }
+ if (rawTab === 'updates' && rawHistory === 'all') {
+  return { page: TAB_TO_PAGE[rawTab], month: null, history: 'all', hasTab: true, valid: true };
+ }
  return { page: TAB_TO_PAGE[rawTab], month: null, hasTab: true, valid: true };
 }
 
 /**
- * Build a clean query string containing only tab and (for Month dashboard) month.
+ * Build a clean query string containing only tab, (for Month dashboard) month,
+ * and (for Official updates full history) history=all.
  * Preserves Supabase auth=recovery only if explicitly active.
  */
-export function buildRouteSearch(page, month = null, currentSearch = '') {
+export function buildRouteSearch(page, month = null, currentSearch = '', options = {}) {
  const tab = PAGE_TO_TAB[page] || 'dashboard';
  const next = new URLSearchParams();
  next.set('tab', tab);
  if (page === 'Month dashboard' && isValidMonth(month)) {
   next.set('month', month);
+ }
+ if (page === 'Utility updates' && options?.history === 'all') {
+  next.set('history', 'all');
  }
  if (currentSearch) {
   const existing = new URLSearchParams(currentSearch);
