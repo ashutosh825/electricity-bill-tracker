@@ -1,0 +1,217 @@
+/* ==========================================================================
+   Electricity Bill Tracker — Print Stylesheet (A4 landscape / portrait support)
+   Does not alter normal screen layouts.
+   ========================================================================== */
+
+.print-only-header { display: none; }
+.print-btn { gap: 6px; }
+
+@media print {
+ @page {
+  size: A4 landscape;
+  margin: 10mm 10mm 12mm;
+ }
+
+ html[data-print-mode="portrait"] {
+  background: #fff;
+ }
+ @page portrait-page {
+  size: A4 portrait;
+  margin: 12mm;
+ }
+ html[data-print-mode="portrait"] .month-dashboard {
+  page: portrait-page;
+ }
+
+ *, *::before, *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+ }
+
+ body, html, .shell, .workspace, .content {
+  background: #fff !important;
+  color: #16221c !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+  display: block !important;
+ }
+
+ /* Hide interactive chrome, controls, overlays, and unrelated UI */
+ aside,
+ .topbar,
+ .mobile-menu-toggle,
+ .mobile-nav-backdrop,
+ .toolbar,
+ .connectivity-banner,
+ .session-warning-banner,
+ .retry-banner,
+ .toast-viewport,
+ .back-to-top,
+ .bill-entry-panel,
+ .current-readings-panel,
+ .records-toolbar,
+ .records-actions,
+ .month-navigation,
+ .month-banner > button,
+ .month-banner-actions,
+ .bill-detail-button,
+ .export-dropdown-wrap,
+ .print-btn,
+ .status,
+ .account-close,
+ .savings-dialog-footer button,
+ .alert-detail-footer button,
+ .page-intro,
+ .records-table thead tr.records-groups th:last-child,
+ .records-table tbody td:last-child,
+ footer {
+  display: none !important;
+ }
+
+ .print-only-header {
+  display: flex !important;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  border-bottom: 2px solid #155b43;
+  padding: 0 0 8px;
+  margin: 0 0 12px;
+  color: #153d2d;
+ }
+ .print-only-header strong {
+  display: block;
+  font-size: 16pt;
+  letter-spacing: -0.3px;
+ }
+ .print-only-header span {
+  display: block;
+  font-size: 9pt;
+  color: #465b4f;
+ }
+ .print-only-meta {
+  text-align: right;
+  font-size: 8.5pt;
+  color: #465b4f;
+ }
+
+ .page-intro h1 {
+  font-size: 15pt !important;
+  margin: 0 0 8px !important;
+ }
+
+ .panel,
+ .cards article,
+ .month-banner {
+  background: #fff !important;
+  border: 1px solid #cfd8cf !important;
+  border-radius: 6px !important;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: 10px !important;
+  padding: 12px !important;
+ }
+
+ .month-banner {
+  background: #f5f9f5 !important;
+  border-color: #b7ccb9 !important;
+ }
+
+ /* Expand scrollable tables completely for multi-page print */
+ .records-scroll,
+ .scroll,
+ .savings-dialog-table {
+  overflow: visible !important;
+  max-height: none !important;
+  border: 0 !important;
+ }
+
+ .records-table,
+ table {
+  min-width: 0 !important;
+  width: 100% !important;
+  font-size: 8.5pt !important;
+  border-collapse: collapse !important;
+ }
+
+ .records-table thead,
+ thead {
+  display: table-header-group !important;
+ }
+
+ .records-table tr,
+ tr {
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+ }
+
+ .records-table thead th,
+ .records-table tbody th,
+ .records-table td,
+ th, td {
+  position: static !important;
+  padding: 5px 6px !important;
+  box-shadow: none !important;
+  border: 1px solid #d5ded5 !important;
+  white-space: normal !important;
+ }
+
+ .records-table thead th {
+  background: #eef4ef !important;
+  color: #153d2d !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+ }
+
+ .records-month-icon,
+ .month-link-arrow {
+  display: none !important;
+ }
+
+ .records-month-link {
+  color: #16221c !important;
+  text-decoration: none !important;
+  font-weight: 700 !important;
+ }
+
+ .records-status,
+ .check-badge {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+ }
+
+ /* Show final chart bars and progress bars immediately */
+ .energy-motion .energy-bar,
+ .consumption-progress i {
+  transform: none !important;
+ }
+ .spark {
+  clip-path: none !important;
+ }
+
+ /* When printing a read-only bill summary dialog, isolate it cleanly */
+ body:has(dialog.bill-summary-dialog[open]) > #root > .shell > .workspace > main > :not(dialog.bill-summary-dialog[open]),
+ body:has(dialog.bill-summary-dialog[open]) > #root > .shell > aside {
+  display: none !important;
+ }
+ dialog.bill-summary-dialog[open] {
+  position: static !important;
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  border: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+ }
+ dialog.bill-summary-dialog::backdrop {
+  display: none !important;
+ }
+
+ .monthly-provisional-note {
+  color: #465b4f !important;
+  font-size: 8.5pt !important;
+  margin-top: 8px !important;
+ }
+}

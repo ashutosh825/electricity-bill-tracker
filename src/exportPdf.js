@@ -41,7 +41,21 @@ function fmtMoney(v, useRupeeSymbol) {
  return useRupeeSymbol ? `₹${formatted}` : `Rs. ${formatted}`;
 }
 
+// Keep all subsetted Latin-1 + ₹ + report punctuation glyphs intact; replace unsupported
+// scripts/emoji with readable placeholder '?' instead of crashing or silently dropping text.
+const SAFE_CHAR_RE = /[^\u0020-\u007E\u00A0-\u00FF\u2013\u2014\u2018-\u201D\u2022\u2026\u20B9\u2190-\u2193\u2212\u2264\u2265\u2713]/g;
+function safePdfText(value, hasUnicode) {
+ const s = String(value ?? '');
+ if (!hasUnicode) return s.replaceAll('₹', 'Rs. ').replaceAll('—', '-').replaceAll('–', '-').replaceAll('•', '|').replace(/[^\x20-\x7E]/g, '?');
+ return s.replace(SAFE_CHAR_RE, '?');
+}
+
 export async function downloadPdfReport(report, months) {
+ return (await buildPdfDocument(report, months)).doc.save(exportFilename(months, 'pdf'));
+}
+
+export async function buildPdfDocument(report, months) {
+ const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
  const hasUnicode = await loadUnicodeFonts(doc);
  const font = hasUnicode ? 'DejaVuSans' : 'helvetica';
@@ -56,23 +70,23 @@ export async function downloadPdfReport(report, months) {
  doc.setTextColor(255, 255, 255);
  doc.setFont(font, 'bold');
  doc.setFontSize(14);
- doc.text(report.title, margin + 5, 17);
+ doc.text(safePdfText(report.title, hasUnicode), margin + 5, 17);
  doc.setFont(font, 'normal');
  doc.setFontSize(9);
- doc.text(`${report.subtitle}  •  ${report.cycleLabel}`, margin + 5, 23.5);
- doc.setFontSize(8);
+ doc.text(safePdfText(`${report.subtitle}  •  ${report.cycleLabel}`, hasUnicode), margin + 5, 23.5);
+ doc.setFontSize(7.5);
  doc.text(
-  `Generated: ${report.generatedAt}`,
+  safePdfText(`Generated: ${report.generatedAt}`, hasUnicode),
   pageW - margin - 5,
-  17,
+  16.5,
   { align: 'right' }
  );
- doc.text(
-  `${report.distributor}  •  ${report.solarCapacity} kW`,
-  pageW - margin - 5,
-  23.5,
-  { align: 'right' }
- );
+ const distLabel = safePdfText(`${report.distributor}  •  ${report.solarCapacity} kW`, hasUnicode);
+ const distMaxW = (pageW - margin * 2) * 0.44;
+ const distText = doc.getTextWidth(distLabel) > distMaxW
+  ? safePdfText(`${String(report.distributor || '').slice(0, 46)}…  •  ${report.solarCapacity} kW`, hasUnicode)
+  : distLabel;
+ doc.text(distText, pageW - margin - 5, 23.5, { align: 'right' });
 
  // Compact summary strip
  const t = report.finalTotals;
@@ -233,7 +247,7 @@ export async function downloadPdfReport(report, months) {
  doc.setTextColor(90, 108, 96);
  const noteLines = [];
  for (const note of report.footnotes) {
-  const safeNote = hasUnicode ? note : note.replaceAll('₹', 'Rs. ').replaceAll('—', '-').replaceAll('–', '-');
+  const safeNote = safePdfText(note, hasUnicode);
   noteLines.push(...doc.splitTextToSize(safeNote, pageW - margin * 2));
  }
  for (const line of noteLines) {
@@ -245,5 +259,6 @@ export async function downloadPdfReport(report, months) {
   y += 3.8;
  }
 
- doc.save(exportFilename(months, 'pdf'));
+ const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+ return { doc, hasUnicode, durationMs: Math.round((endedAt - startedAt) * 10) / 10 };
 }

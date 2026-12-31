@@ -873,3 +873,117 @@ html[data-motion="off"] .back-to-top { transition: none; }
  50% { transform: scale(1.04); }
 }
 html[data-motion="off"] .empty-art { animation: none !important; }
+
+/* --- 21. Conflict-safe cloud sync dialog --- */
+.conflict-dialog { width: min(560px, calc(100vw - 24px)); }
+.conflict-desc { margin: 0 0 12px; line-height: 1.5; font-size: 13.5px; }
+.conflict-summary { margin: 0 0 12px; }
+.conflict-badge {
+ margin: 0;
+ padding: 10px 12px;
+ border-radius: 9px;
+ font-size: 13px;
+ font-weight: 550;
+ line-height: 1.45;
+}
+.conflict-badge-warn { background: #fff4df; border: 1px solid #eccb8a; color: #754708; }
+.conflict-badge-safe { background: #eef7ef; border: 1px solid #bfd9c3; color: #155b43; }
+.conflict-badge-info { background: #f1f6fb; border: 1px solid #c9dceb; color: #244f72; }
+.conflict-details {
+ max-height: 240px;
+ overflow: auto;
+ margin-bottom: 12px;
+}
+.conflict-field-line { font-size: 11.5px; line-height: 1.45; color: #36493f; }
+.conflict-field-line span { color: var(--muted); }
+.conflict-tone-conflict { color: #9a382e; font-weight: 600; }
+.conflict-tone-server { color: #245276; }
+.conflict-tone-local { color: #155b43; }
+.conflict-tone-warning { color: #8c550b; }
+.conflict-actions {
+ display: flex;
+ justify-content: flex-end;
+ flex-wrap: wrap;
+ gap: 8px;
+ border-top: 1px solid var(--border);
+ padding-top: 14px;
+}
+@media (max-width: 520px) {
+ .conflict-actions button { flex: 1 1 calc(50% - 4px); min-height: 44px; white-space: normal; }
+}
+
+/* --- 22. Month dashboard projection callout & print controls --- */
+.month-projection-card {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 14px;
+ padding: 12px 14px;
+ margin-top: 14px;
+ border-radius: 10px;
+ background: #f3f8f3;
+ border: 1px dashed #b6d1ba;
+}
+.month-projection-head {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ font-size: 12px;
+ font-weight: 700;
+ color: #21573f;
+ margin-bottom: 3px;
+}
+.estimate-badge {
+ display: inline-flex;
+ align-items: center;
+ padding: 2px 7px;
+ border-radius: 999px;
+ font-size: 10px;
+ font-weight: 700;
+ text-transform: uppercase;
+ letter-spacing: 0.4px;
+ background: #e1efe3;
+ color: #155b43;
+}
+.month-projection-sub {
+ font-size: 11.5px;
+ color: var(--muted);
+ line-height: 1.4;
+}
+.month-projection-value {
+ font-size: 19px;
+ font-weight: 730;
+ color: #155b43;
+ white-space: nowrap;
+ font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+ .month-projection-card { flex-direction: column; align-items: flex-start; gap: 6px; }
+}
+.month-banner-actions {
+ display: flex;
+ gap: 8px;
+ flex-wrap: wrap;
+ align-items: center;
+ flex-shrink: 0;
+}
+.dup-type-badge {
+ display: inline-flex;
+ align-items: center;
+ padding: 2px 8px;
+ border-radius: 999px;
+ font-size: 11px;
+ font-weight: 700;
+ margin-bottom: 6px;
+ background: #fde9bf;
+ color: #704306;
+}
+.dup-type-badge.is-different { background: #fbe2df; color: #8c2a24; }
+.dup-type-badge.is-provisional { background: #e3eff9; color: #245175; }
+.connectivity-banner-retry {
+ padding: 3px 10px;
+ font-size: 12px;
+ margin-left: 6px;
+ min-height: 28px;
+}
+
